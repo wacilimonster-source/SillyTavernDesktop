@@ -22,6 +22,8 @@ internal class ThemedButton : Control, IButtonControl
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
                  ControlStyles.SupportsTransparentBackColor | ControlStyles.Selectable, true);
+        // OnMouseUp raises Click itself; leaving StandardClick on caused every mouse click to fire Click twice.
+        SetStyle(ControlStyles.StandardClick | ControlStyles.StandardDoubleClick, false);
         BackColor = Color.Transparent;
         ForeColor = Theme.Current.TextPrimary;
         Font = Typography.Button;
@@ -192,6 +194,8 @@ internal sealed class ThemedIconButton : Control
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
                  ControlStyles.SupportsTransparentBackColor | ControlStyles.Selectable, true);
+        // OnMouseUp raises Click itself; leaving StandardClick on caused every mouse click to fire Click twice.
+        SetStyle(ControlStyles.StandardClick | ControlStyles.StandardDoubleClick, false);
         BackColor = Color.Transparent;
         Size = new Size(30, 30);
         TabStop = true;

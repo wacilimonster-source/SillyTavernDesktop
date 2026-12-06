@@ -4,6 +4,14 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.6.1] - 2026-12-06
+
+> 修复点击「启动 TTS」后立刻被停止的按钮重复触发问题。
+
+### 修复
+
+- **修复自绘按钮单次点击触发两次 `Click` 事件**：`ThemedButton` 与 `ThemedIconButton` 默认启用了 `ControlStyles.StandardClick` 且在 `OnMouseUp` 中再次手动触发 `OnClick`，导致点击「启动 TTS」后同一秒内紧接着触发停止。现已关闭 `StandardClick`/`StandardDoubleClick`，恢复单次点击精确触发一次。
+
 ## [1.6.0] - 2026-12-06
 
 > 新增本地 IndexTTS-2 语音副服务管理：与 SillyTavern 主服务完全解耦，按需启停释放显存，局域网一键接入 PocketTavern，并内置 5 个中文女声预设参考音色。
