@@ -21,6 +21,7 @@ internal sealed partial class MainForm : ThemedForm
     private readonly AppSettings settings;
     private readonly AppLog log = new();
     private readonly ServerController server;
+    private readonly TtsController tts;
     private readonly MaintenanceService maintenance;
     private readonly ToastHost toast = new();
 
@@ -52,6 +53,7 @@ internal sealed partial class MainForm : ThemedForm
         Theme.ApplyAppearance(settings.Appearance);
         if (AppSettings.RecoveryNotice is { } recovery) log.Write("管理器", recovery);
         server = new ServerController(settings, log);
+        tts = new TtsController(settings, log);
         maintenance = new MaintenanceService(settings, log, server);
 
         Text = "SillyTavern 管理器";
@@ -70,7 +72,7 @@ internal sealed partial class MainForm : ThemedForm
             Math.Min((int)Math.Round(480 * scale), maxHeight));
         ClientSize = new Size(
             Math.Min((int)Math.Round(720 * scale), maxWidth),
-            Math.Min((int)Math.Round(560 * scale), maxHeight));
+            Math.Min((int)Math.Round(650 * scale), maxHeight));
         PositionAtBottomRight();
         if (autoStarted) Opacity = 0;
 
@@ -89,17 +91,18 @@ internal sealed partial class MainForm : ThemedForm
         content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Current.Background, Padding = new Padding(S(20), S(16), S(20), 0) };
         root.Controls.Add(content, 0, 1);
 
-        layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, BackColor = Theme.Current.Background };
+        layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7, BackColor = Theme.Current.Background };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(124)));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(94)));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(86)));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(78)));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
         bannerRow = layout.RowStyles[1];
-        logRow = layout.RowStyles[4];
-        onboardingRow = layout.RowStyles[5];
+        logRow = layout.RowStyles[5];
+        onboardingRow = layout.RowStyles[6];
         content.Controls.Add(layout);
 
         statusCard = BuildStatusCard();
@@ -122,13 +125,15 @@ internal sealed partial class MainForm : ThemedForm
         banner.Controls.Add(bannerGrid);
         layout.Controls.Add(banner, 0, 1);
 
-        layout.Controls.Add(BuildAddressSection(), 0, 2);
-        layout.Controls.Add(BuildMaintenanceSection(), 0, 3);
+        ttsCard = BuildTtsCard();
+        layout.Controls.Add(ttsCard, 0, 2);
+        layout.Controls.Add(BuildAddressSection(), 0, 3);
+        layout.Controls.Add(BuildMaintenanceSection(), 0, 4);
 
         logSection = BuildLogSection();
-        layout.Controls.Add(logSection, 0, 4);
+        layout.Controls.Add(logSection, 0, 5);
         onboarding = BuildOnboarding();
-        layout.Controls.Add(onboarding, 0, 5);
+        layout.Controls.Add(onboarding, 0, 6);
 
         footer = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Current.Background };
         footer.Paint += (_, e) => { using var pen = new Pen(Theme.Current.Border); e.Graphics.DrawLine(pen, 0, 0, footer.Width, 0); };
@@ -167,6 +172,7 @@ internal sealed partial class MainForm : ThemedForm
         logLines.AddRange(log.ReadRecent(2000));
         log.LineWritten += OnLogLine;
         server.Changed += OnServerChanged;
+        tts.Changed += OnTtsChanged;
         server.Notice += message => TryUi(() => Notify("SillyTavern 启动缓慢", message));
         PendingManagerUpdateStore.Changed += OnPendingUpdateStoreChanged;
         maintenance.StepChanged += (index, status, _) => TryUi(() => OnStepChanged(index, status));
@@ -179,6 +185,7 @@ internal sealed partial class MainForm : ThemedForm
         managerUpdateTimer.Tick += async (_, _) => await CheckManagerUpdateAsync(manual: false);
         RebuildLog();
         UpdateDisplay();
+        UpdateTtsDisplay();
         // The status title doubles as the screen-reader live region (v2 §8).
         statusLabel.LiveSetting = AutomationLiveSetting.Polite;
         progressLabel.LiveSetting = AutomationLiveSetting.Polite;
@@ -226,6 +233,7 @@ internal sealed partial class MainForm : ThemedForm
             log.Write("管理器更新", "上次自动安装失败，可从托盘手动检查管理器更新后重试。");
             Notify("管理器更新未安装", "请查看日志，或从托盘手动检查管理器更新。");
         }
+        if (settings.StartTtsOnLaunch) _ = StartTtsOnLaunchAsync();
         if (CurrentConfiguration() == ConfigurationState.Unconfigured)
         {
             configReadFailed = false;
@@ -312,6 +320,7 @@ internal sealed partial class MainForm : ThemedForm
         var canClose = false;
         await RunExclusiveAsync(BusyOperation.Exiting, async () =>
         {
+            if (tts.HasOwnedProcess) await tts.StopAsync();
             canClose = !server.HasOwnedProcess || await server.StopAsync(AskStopDecisionAsync);
         });
         if (!canClose) return;
@@ -338,6 +347,7 @@ internal sealed partial class MainForm : ThemedForm
             autoUpdateCheck = new CancellationTokenSource();
         }
         _ = RefreshEnvironmentAsync();
+        UpdateTtsDisplay();
     }
 
     private ConfigurationState CurrentConfiguration()
@@ -491,6 +501,7 @@ internal sealed partial class MainForm : ThemedForm
         trayMenu.Invalidate();
         RebuildLog();
         UpdateDisplay();
+        UpdateTtsDisplay();
     }
 
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr handle);
@@ -504,7 +515,10 @@ internal sealed partial class MainForm : ThemedForm
         // Windows shutdown/logoff and task-manager closes fall through here; without this stop
         // the server used to survive as an orphan the next launch cannot manage.
         if (e.CloseReason is CloseReason.WindowsShutDown or CloseReason.TaskManagerClosing or CloseReason.ApplicationExitCall)
+        {
+            tts.EmergencyStopSync();
             server.EmergencyStopSync();
+        }
         base.OnFormClosing(e);
     }
 
@@ -523,7 +537,7 @@ internal sealed partial class MainForm : ThemedForm
             if (searchPopup is { IsDisposed: false }) searchPopup.Dispose();
             maintenanceCancel?.Dispose();
             managerUpdateLifetime.Cancel(); autoUpdateCheck.Cancel(); managerUpdates?.Dispose();
-            log.LineWritten -= OnLogLine; server.Changed -= OnServerChanged; PendingManagerUpdateStore.Changed -= OnPendingUpdateStoreChanged;
+            log.LineWritten -= OnLogLine; server.Changed -= OnServerChanged; tts.Changed -= OnTtsChanged; PendingManagerUpdateStore.Changed -= OnPendingUpdateStoreChanged;
             tray.Visible = false; tray.Dispose(); activeTrayIcon?.Dispose(); trayMenu.Dispose(); toolTip.Dispose();
             // Released last: the signal thread may still be parked on it and is expected to
             // observe the dispose as its exit condition.

@@ -22,6 +22,14 @@ internal sealed class SettingsForm : ThemedForm
     private readonly ToggleSwitch browser = new();
     private readonly ToggleSwitch autoUpdate = new();
     private readonly ToggleSwitch watchdog = new();
+    private readonly TextField ttsProjectDir = new();
+    private readonly TextField ttsPythonPath = new();
+    private readonly TextField ttsVoicesDir = new();
+    private readonly TextField ttsPort = new();
+    private readonly TextField ttsApiKey = new();
+    private readonly ToggleSwitch ttsAllowLan = new();
+    private readonly ToggleSwitch ttsUseFp16 = new();
+    private readonly ToggleSwitch startTts = new();
     private readonly ThemedLabel browserLabel = new() { Tone = LabelTone.Secondary, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft };
     private readonly ThemedLabel updateStatus = new() { Tone = LabelTone.Secondary, AutoSize = false, Visible = false };
     private readonly ThemedButton checkManagerUpdate = new();
@@ -196,6 +204,88 @@ internal sealed class SettingsForm : ThemedForm
         y = AddDivider(y);
         y += S(10);
 
+        var ttsTitle = SectionTitle("IndexTTS-2 语音服务");
+        ttsTitle.Location = new Point(0, y);
+        ttsTitle.Width = width;
+        body.Controls.Add(ttsTitle);
+        y += S(26);
+
+        y = AddLabeledField(
+            "IndexTTS-2 项目目录（含 checkpoints\\config.yaml）",
+            ttsProjectDir,
+            settings.TtsProjectDirectory,
+            width,
+            y,
+            [("浏览…", Icons.Folder, 80, btn => BrowseFolder(btn, ttsProjectDir, "选择 IndexTTS-2 项目目录"))]);
+
+        y = AddLabeledField(
+            "Python 可执行文件（venv / conda / uv 环境中的 python.exe）",
+            ttsPythonPath,
+            settings.TtsPythonPath,
+            width,
+            y,
+            [("浏览…", Icons.Folder, 80, btn => BrowsePython(btn))]);
+
+        y = AddLabeledField(
+            "音色参考目录（放置 .wav / .mp3 / .flac / .ogg）",
+            ttsVoicesDir,
+            string.IsNullOrWhiteSpace(settings.TtsVoicesDirectory) ? AppSettings.DefaultTtsVoicesDirectory : settings.TtsVoicesDirectory,
+            width,
+            y,
+            [
+                ("浏览…", Icons.Folder, 76, btn => BrowseFolder(btn, ttsVoicesDir, "选择音色参考目录")),
+                ("打开", Icons.OpenExternal, 68, _ => OpenVoicesDirectory())
+            ]);
+
+        var portLabel = new ThemedLabel
+        {
+            Text = "监听端口",
+            Tone = LabelTone.Secondary,
+            AutoSize = false,
+            Location = new Point(0, y),
+            Size = new Size(S(110), S(20))
+        };
+        var keyLabel = new ThemedLabel
+        {
+            Text = "访问密钥（可选，留空不鉴权）",
+            Tone = LabelTone.Secondary,
+            AutoSize = false,
+            Location = new Point(S(122), y),
+            Size = new Size(width - S(122), S(20))
+        };
+        body.Controls.Add(portLabel);
+        body.Controls.Add(keyLabel);
+        y += S(22);
+
+        ttsPort.SetBounds(0, y, S(110), S(36));
+        ttsPort.Text = settings.TtsPort.ToString();
+        ttsPort.AccessibleName = "TTS 监听端口";
+        ttsPort.InnerBox.AccessibleName = "TTS 监听端口";
+        body.Controls.Add(ttsPort);
+
+        ttsApiKey.SetBounds(S(122), y, width - S(122), S(36));
+        ttsApiKey.Text = settings.TtsApiKey;
+        ttsApiKey.InnerBox.PlaceholderText = "Bearer Token（留空放行 /v1/*）";
+        ttsApiKey.AccessibleName = "TTS 访问密钥";
+        ttsApiKey.InnerBox.AccessibleName = "TTS 访问密钥";
+        body.Controls.Add(ttsApiKey);
+        y += S(44);
+
+        ttsAllowLan.Checked = settings.TtsAllowLan;
+        AddToggleRow(new ThemedLabel(), "允许局域网访问（供手机端 PocketTavern 连接）", width, y, ttsAllowLan);
+        y += S(38);
+
+        ttsUseFp16.Checked = settings.TtsUseFp16;
+        AddToggleRow(new ThemedLabel(), "启用 FP16 半精度推理（推荐，省显存）", width, y, ttsUseFp16);
+        y += S(38);
+
+        startTts.Checked = settings.StartTtsOnLaunch;
+        AddToggleRow(new ThemedLabel(), "启动管理器后自动启动 TTS 语音服务", width, y, startTts);
+        y += S(38);
+
+        y = AddDivider(y);
+        y += S(10);
+
         var updateTitle = SectionTitle("更新");
         updateTitle.Location = new Point(0, y);
         updateTitle.Width = width;
@@ -315,6 +405,94 @@ internal sealed class SettingsForm : ThemedForm
         browserLabel.Tone = enabled ? LabelTone.Secondary : LabelTone.Disabled;
     }
 
+    private int AddLabeledField(
+        string caption,
+        TextField field,
+        string initialValue,
+        int width,
+        int y,
+        IReadOnlyList<(string Text, string Glyph, int Width, Action<ThemedButton> Handler)> buttons)
+    {
+        var label = new ThemedLabel
+        {
+            Text = caption,
+            Tone = LabelTone.Secondary,
+            AutoSize = false,
+            Location = new Point(0, y),
+            Size = new Size(width, S(20))
+        };
+        body.Controls.Add(label);
+        y += S(22);
+
+        var gap = S(8);
+        var buttonsWidth = buttons.Sum(b => S(b.Width) + gap);
+        field.SetBounds(0, y, Math.Max(S(140), width - buttonsWidth), S(36));
+        field.Text = initialValue;
+        field.AccessibleName = caption;
+        field.InnerBox.AccessibleName = caption;
+        body.Controls.Add(field);
+
+        var x = width - buttonsWidth + gap;
+        foreach (var (text, glyph, logicalW, handler) in buttons)
+        {
+            var btnWidth = S(logicalW);
+            var button = new ThemedButton
+            {
+                Text = text,
+                Variant = ButtonVariant.Secondary,
+                IconGlyph = glyph,
+                PreferredHeight = 36,
+                AutoSize = false,
+                Location = new Point(x, y),
+                Size = new Size(btnWidth, S(36))
+            };
+            button.Click += (_, _) => handler(button);
+            body.Controls.Add(button);
+            x += btnWidth + gap;
+        }
+        return y + S(44);
+    }
+
+    private void BrowseFolder(Control anchor, TextField target, string description)
+    {
+        using var dialog = new FolderBrowserDialog
+        {
+            Description = description,
+            SelectedPath = Directory.Exists(target.Text) ? target.Text : ""
+        };
+        anchor.Enabled = false;
+        try { if (dialog.ShowDialog(this) == DialogResult.OK) target.Text = dialog.SelectedPath; }
+        finally { anchor.Enabled = true; }
+    }
+
+    private void BrowsePython(Control anchor)
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = "选择 IndexTTS-2 环境的 python.exe",
+            Filter = "Python 可执行文件 (python.exe)|python.exe|所有可执行文件 (*.exe)|*.exe",
+            FileName = File.Exists(ttsPythonPath.Text) ? ttsPythonPath.Text : ""
+        };
+        if (File.Exists(ttsPythonPath.Text))
+            dialog.InitialDirectory = Path.GetDirectoryName(ttsPythonPath.Text);
+        anchor.Enabled = false;
+        try { if (dialog.ShowDialog(this) == DialogResult.OK) ttsPythonPath.Text = dialog.FileName; }
+        finally { anchor.Enabled = true; }
+    }
+
+    private void OpenVoicesDirectory()
+    {
+        var path = string.IsNullOrWhiteSpace(ttsVoicesDir.Text)
+            ? AppSettings.DefaultTtsVoicesDirectory
+            : ttsVoicesDir.Text.Trim();
+        try
+        {
+            TtsController.EnsurePresetVoices(path);
+            OpenPath(path);
+        }
+        catch (Exception ex) { ShowError("无法打开音色目录：" + ex.Message); }
+    }
+
     private void Browse(Control anchor)
     {
         using var dialog = new FolderBrowserDialog
@@ -376,6 +554,15 @@ internal sealed class SettingsForm : ThemedForm
                 ShowError("请先停止当前服务，再更换安装目录。");
                 return;
             }
+            if (!int.TryParse(ttsPort.Text.Trim(), out var parsedTtsPort) || parsedTtsPort is < 1 or > 65535)
+            {
+                ShowError("TTS 监听端口必须为 1–65535 之间的整数。");
+                ttsPort.InnerBox.Focus();
+                return;
+            }
+            var voicesPath = string.IsNullOrWhiteSpace(ttsVoicesDir.Text)
+                ? AppSettings.DefaultTtsVoicesDirectory
+                : ttsVoicesDir.Text.Trim();
             var candidate = new AppSettings
             {
                 InstallDirectory = path,
@@ -383,7 +570,15 @@ internal sealed class SettingsForm : ThemedForm
                 OpenBrowserOnAutostart = browser.Checked,
                 AutoUpdateManager = autoUpdate.Checked,
                 AutoRestartServer = watchdog.Checked,
-                Appearance = appearance.SelectedIndex
+                Appearance = appearance.SelectedIndex,
+                TtsProjectDirectory = ttsProjectDir.Text.Trim(),
+                TtsPythonPath = ttsPythonPath.Text.Trim(),
+                TtsVoicesDirectory = voicesPath,
+                TtsPort = parsedTtsPort,
+                TtsAllowLan = ttsAllowLan.Checked,
+                TtsApiKey = ttsApiKey.Text.Trim(),
+                TtsUseFp16 = ttsUseFp16.Checked,
+                StartTtsOnLaunch = startTts.Checked
             };
             var previousAutostart = ReadAutoStart();
             candidate.Save();
@@ -400,6 +595,14 @@ internal sealed class SettingsForm : ThemedForm
             settings.AutoUpdateManager = candidate.AutoUpdateManager;
             settings.AutoRestartServer = candidate.AutoRestartServer;
             settings.Appearance = candidate.Appearance;
+            settings.TtsProjectDirectory = candidate.TtsProjectDirectory;
+            settings.TtsPythonPath = candidate.TtsPythonPath;
+            settings.TtsVoicesDirectory = candidate.TtsVoicesDirectory;
+            settings.TtsPort = candidate.TtsPort;
+            settings.TtsAllowLan = candidate.TtsAllowLan;
+            settings.TtsApiKey = candidate.TtsApiKey;
+            settings.TtsUseFp16 = candidate.TtsUseFp16;
+            settings.StartTtsOnLaunch = candidate.StartTtsOnLaunch;
             DialogResult = DialogResult.OK;
             Close();
         }

@@ -15,6 +15,96 @@ internal sealed class AppSettings
     /// <summary>0 = follow the system, 1 = always light, 2 = always dark.</summary>
     public int Appearance { get; set; }
 
+    // Local IndexTTS-2 sidecar settings (decoupled from SillyTavern; off on launch by default).
+    public string TtsProjectDirectory { get; set; } = FindDefaultTtsProjectDirectory();
+    public string TtsPythonPath { get; set; } = "";
+    public string TtsVoicesDirectory { get; set; } = DefaultTtsVoicesDirectory;
+    public int TtsPort { get; set; } = 8090;
+    public bool TtsAllowLan { get; set; } = true;
+    public string TtsApiKey { get; set; } = "";
+    public bool TtsUseFp16 { get; set; } = true;
+    public bool StartTtsOnLaunch { get; set; }
+
+    public AppSettings()
+    {
+        ApplyTtsDefaults();
+    }
+
+    public static string DefaultTtsVoicesDirectory => Path.Combine(DataDirectory, "voices");
+
+    internal void ApplyTtsDefaults()
+    {
+        if (string.IsNullOrWhiteSpace(TtsProjectDirectory))
+            TtsProjectDirectory = FindDefaultTtsProjectDirectory();
+        if (string.IsNullOrWhiteSpace(TtsPythonPath) && !string.IsNullOrWhiteSpace(TtsProjectDirectory))
+            TtsPythonPath = FindDefaultTtsPythonPath(TtsProjectDirectory);
+        if (string.IsNullOrWhiteSpace(TtsVoicesDirectory))
+            TtsVoicesDirectory = FindDefaultTtsVoicesDirectory(TtsProjectDirectory);
+    }
+
+    internal static string FindDefaultTtsProjectDirectory(string? startDirectory = null)
+    {
+        var roots = new List<string>();
+        if (!string.IsNullOrWhiteSpace(startDirectory)) roots.Add(startDirectory);
+        else
+        {
+            roots.Add(AppContext.BaseDirectory);
+            roots.Add(Environment.CurrentDirectory);
+        }
+        foreach (var root in roots)
+        {
+            var dir = root;
+            for (var i = 0; i < 6 && !string.IsNullOrEmpty(dir); i++)
+            {
+                var candidate = Path.Combine(dir, "local_models", "index-tts");
+                if (File.Exists(Path.Combine(candidate, "checkpoints", "config.yaml")))
+                    return Path.GetFullPath(candidate);
+                dir = Path.GetDirectoryName(dir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            }
+        }
+        var home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "index-tts");
+        return File.Exists(Path.Combine(home, "checkpoints", "config.yaml")) ? home : "";
+    }
+
+    internal static string FindDefaultTtsPythonPath(string? projectDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(projectDirectory)) return "";
+        var candidates = new[]
+        {
+            Path.Combine(projectDirectory, ".venv", "Scripts", "python.exe"),
+            Path.Combine(projectDirectory, "venv", "Scripts", "python.exe")
+        };
+        return candidates.FirstOrDefault(File.Exists) ?? "";
+    }
+
+    internal static string FindDefaultTtsVoicesDirectory(string? projectDirectory)
+    {
+        if (!string.IsNullOrWhiteSpace(projectDirectory))
+        {
+            var sibling = Path.GetFullPath(Path.Combine(projectDirectory, "..", "voices"));
+            if (Directory.Exists(sibling)) return sibling;
+        }
+        return DefaultTtsVoicesDirectory;
+    }
+
+    public AppSettings Clone() => new()
+    {
+        InstallDirectory = InstallDirectory,
+        StartServerOnLaunch = StartServerOnLaunch,
+        OpenBrowserOnAutostart = OpenBrowserOnAutostart,
+        AutoUpdateManager = AutoUpdateManager,
+        AutoRestartServer = AutoRestartServer,
+        Appearance = Appearance,
+        TtsProjectDirectory = TtsProjectDirectory,
+        TtsPythonPath = TtsPythonPath,
+        TtsVoicesDirectory = TtsVoicesDirectory,
+        TtsPort = TtsPort,
+        TtsAllowLan = TtsAllowLan,
+        TtsApiKey = TtsApiKey,
+        TtsUseFp16 = TtsUseFp16,
+        StartTtsOnLaunch = StartTtsOnLaunch
+    };
+
     /// <summary>Set when a corrupt settings file was moved aside during the last Load.</summary>
     public static string? RecoveryNotice { get; private set; }
 
@@ -43,9 +133,11 @@ internal sealed class AppSettings
         RecoveryNotice = null;
         try
         {
-            return File.Exists(SettingsPath)
+            var loaded = File.Exists(SettingsPath)
                 ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath)) ?? new AppSettings()
                 : new AppSettings();
+            loaded.ApplyTtsDefaults();
+            return loaded;
         }
         catch (JsonException ex)
         {

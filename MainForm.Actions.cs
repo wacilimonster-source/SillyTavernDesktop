@@ -76,15 +76,8 @@ internal sealed partial class MainForm
             ShowToast("该目录中没有 server.js，请选择已有的 SillyTavern 目录。", ToastKind.Warning);
             return;
         }
-        var candidate = new AppSettings
-        {
-            InstallDirectory = path,
-            StartServerOnLaunch = settings.StartServerOnLaunch,
-            OpenBrowserOnAutostart = settings.OpenBrowserOnAutostart,
-            AutoUpdateManager = settings.AutoUpdateManager,
-            AutoRestartServer = settings.AutoRestartServer,
-            Appearance = settings.Appearance
-        };
+        var candidate = settings.Clone();
+        candidate.InstallDirectory = path;
         try { candidate.Save(); }
         catch (Exception ex) { ShowToast("无法保存设置：" + ex.Message, ToastKind.Error); return; }
         settings.InstallDirectory = candidate.InstallDirectory;

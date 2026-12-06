@@ -4,6 +4,27 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.6.0] - 2026-12-06
+
+> 新增本地 IndexTTS-2 语音副服务管理：与 SillyTavern 主服务完全解耦，按需启停释放显存，局域网一键接入 PocketTavern，并内置 5 个中文女声预设参考音色。
+
+### 新增
+
+- **独立 IndexTTS-2 语音服务管理**：
+  - 内置轻量 FastAPI + Uvicorn 桥接脚本（`tts_bridge/indextts_server.py`，单文件发布自动嵌入释放），严格实现 `GET /health`、`GET /v1/voices` 与兼容 OpenAI 格式的 `POST /v1/audio/speech`（支持 `emo_text` / `emo_alpha` 情绪扩展、`wav` 与 `mp3` 输出、Bearer Token 可选鉴权与严格音色 ID 路径穿越校验）。
+  - 12GB 显存稳定性保护：默认开启 FP16、推理入口内置单卡串行锁防止并发分句预取 OOM、停止服务或退出托盘时通过隐藏控制台中断 + Windows Job Object 彻底清理 Python 进程树释放显存。
+- **内置 5 个中文女声参考音色与默认路径自动探测**：
+  - 内置 `温柔知性`、`甜美少女`、`轻柔治愈`、`清新灵动`、`成熟御姐` 5 个纯净女声参考音色，首次打开音色目录或启动 TTS 时若目录为空自动释放，开箱即可对接。
+  - 自动探测项目内 `local_models/index-tts`、`checkpoints/config.yaml`、`.venv\Scripts\python.exe` 与 `local_models/voices`（`local_models/` 已加入 `.gitignore` 仅存本机，不上传仓库）。
+- **主界面、托盘菜单与设置页改造**：
+  - 主界面新增独立 IndexTTS-2 状态卡片（区分启动中 / 模型加载中 / 已就绪），支持一键启停、重启、就绪后展示并一键复制局域网接入地址、快捷打开 Swagger `/docs` 与音色目录。
+  - 托盘右键菜单同步新增「启动/停止 TTS 服务」；日志面板新增 `TTS` 来源筛选与独立高亮色。
+  - 设置页新增 IndexTTS-2 语音服务配置分区（项目目录、Python 路径、音色目录、端口、访问密钥、局域网开关、FP16 开关、随托盘启动开关，默认关闭自启）。
+
+### 测试
+
+- 新增 `TtsControllerTests`（配置持久化与向后兼容、默认路径探测、预置音色释放、健康状态解析、局域网地址生成与子进程环境变量/进程树清理）及 Python 桥接契约测试 `tts_bridge/test_indextts_server.py`。
+
 ## [1.5.1] - 2026-11-23
 
 > 托盘菜单不再留残影，后台更安静：修掉 Windows 11 上的菜单绘制冲突，并削减了常驻线程与日志管线的空转。

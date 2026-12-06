@@ -283,7 +283,7 @@ internal sealed partial class MainForm
         logSearch.Width = S(140);
         logSearch.Margin = new Padding(0, S(2), S(4), 0);
         logSources.AccessibleName = "日志来源";
-        logSources.Items = ["全部", "服务", "维护", "管理器"];
+        logSources.Items = ["全部", "服务", "TTS", "维护", "管理器"];
         logSources.SelectedIndex = 0;
         logSources.Width = logSources.MeasureWidth();
         logSources.Margin = new Padding(0, S(3), S(4), 0);
@@ -401,6 +401,8 @@ internal sealed partial class MainForm
         trayMenu.Items.Add(new ToolStripSeparator());
         AddTrayItem(trayStartStop, Icons.Play, async (_, _) => await StartOrStopAsync());
         AddTrayItem(trayRestart, Icons.Restart, async (_, _) => await RestartAsync());
+        trayMenu.Items.Add(new ToolStripSeparator());
+        AddTrayItem(trayTtsStartStop, Icons.Play, async (_, _) => await ToggleTtsAsync());
         trayMenu.Items.Add(new ToolStripSeparator());
         AddTrayItem(trayUpdate, Icons.Restart, async (_, _) => await CheckUpdatesAsync(), shortcutHint: "F5");
         AddTrayItem(trayManagerUpdate, Icons.Download, async (_, _) => await CheckManagerUpdateAsync(manual: true));

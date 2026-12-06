@@ -11,6 +11,7 @@ internal sealed class NativeNodeProcess : IDisposable
 {
     private const uint CreateNewConsole = 0x00000010;
     private const uint CreateSuspended = 0x00000004;
+    private const uint CreateUnicodeEnvironment = 0x00000400;
     private const uint StartfUseShowWindow = 0x00000001;
     private const uint StartfUseStdHandles = 0x00000100;
     private const uint HandleFlagInherit = 1;
@@ -40,10 +41,16 @@ internal sealed class NativeNodeProcess : IDisposable
     public int Id => process.Id;
     public bool HasExited { get { try { return process.HasExited; } catch (InvalidOperationException) { return true; } } }
 
-    public static NativeNodeProcess Start(string nodePath, string workingDirectory, IReadOnlyList<string> args, Action<string> line)
+    public static NativeNodeProcess Start(
+        string nodePath,
+        string workingDirectory,
+        IReadOnlyList<string> args,
+        Action<string> line,
+        IReadOnlyDictionary<string, string>? environment = null)
     {
         var security = new SecurityAttributes { Length = Marshal.SizeOf<SecurityAttributes>(), InheritHandle = true };
         SafeFileHandle? outRead = null, outWrite = null, errRead = null, errWrite = null, inRead = null, inWrite = null;
+        var envBlock = IntPtr.Zero;
         var job = CreateJobObject(IntPtr.Zero, null);
         if (job.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
         try
@@ -69,10 +76,16 @@ internal sealed class NativeNodeProcess : IDisposable
                 StdOutput = outWrite.DangerousGetHandle(), StdError = errWrite.DangerousGetHandle()
             };
             var command = new StringBuilder(string.Join(" ", new[] { nodePath }.Concat(args).Select(QuoteArgument)));
+            var creationFlags = CreateNewConsole | CreateSuspended;
+            if (environment is { Count: > 0 })
+            {
+                envBlock = BuildEnvironmentBlock(environment);
+                creationFlags |= CreateUnicodeEnvironment;
+            }
             // Start suspended so the server joins the job before it can spawn anything of its own;
-            // npm-installed child processes then stay inside the job automatically.
-            if (!CreateProcess(nodePath, command, IntPtr.Zero, IntPtr.Zero, true, CreateNewConsole | CreateSuspended,
-                    IntPtr.Zero, workingDirectory, ref startup, out var info))
+            // child processes then stay inside the job automatically.
+            if (!CreateProcess(nodePath, command, IntPtr.Zero, IntPtr.Zero, true, creationFlags,
+                    envBlock, workingDirectory, ref startup, out var info))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             var resumed = false;
             try
@@ -90,16 +103,40 @@ internal sealed class NativeNodeProcess : IDisposable
             }
             catch
             {
-                if (!resumed) TerminateProcess(info.Process, 1); // Never leak a suspended node process.
+                if (!resumed) TerminateProcess(info.Process, 1); // Never leak a suspended process.
                 throw;
             }
             finally { CloseHandle(info.Process); CloseHandle(info.Thread); }
         }
         finally
         {
+            if (envBlock != IntPtr.Zero) Marshal.FreeHGlobal(envBlock);
             job?.Dispose();
             outRead?.Dispose(); outWrite?.Dispose(); errRead?.Dispose(); errWrite?.Dispose(); inRead?.Dispose(); inWrite?.Dispose();
         }
+    }
+
+    private static IntPtr BuildEnvironmentBlock(IReadOnlyDictionary<string, string> overrides)
+    {
+        var merged = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
+        {
+            if (entry.Key is string key && entry.Value is string value)
+                merged[key] = value;
+        }
+        foreach (var (key, value) in overrides)
+        {
+            if (string.IsNullOrEmpty(value)) merged.Remove(key);
+            else merged[key] = value;
+        }
+        var builder = new StringBuilder();
+        foreach (var (key, value) in merged)
+            builder.Append(key).Append('=').Append(value).Append('\0');
+        builder.Append('\0');
+        var bytes = Encoding.Unicode.GetBytes(builder.ToString());
+        var ptr = Marshal.AllocHGlobal(bytes.Length);
+        Marshal.Copy(bytes, 0, ptr, bytes.Length);
+        return ptr;
     }
 
     public void BeginMonitoring(Action<int> exited)

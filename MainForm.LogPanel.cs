@@ -164,6 +164,7 @@ internal sealed partial class MainForm
         logView.SelectionColor = source switch
         {
             "服务" => p.Accent,
+            "TTS" => p.SuccessText,
             "维护" => p.Purple,
             _ => p.TextSecondary
         };
@@ -186,6 +187,7 @@ internal sealed partial class MainForm
         AppendRtfColor(rtf, p.Purple);
         AppendRtfColor(rtf, p.TextSecondary);
         AppendRtfColor(rtf, p.TextPrimary);
+        AppendRtfColor(rtf, p.SuccessText);
         rtf.Append(@"}\viewkind4\uc1\pard\f0\fs").Append(fontSize.ToString(CultureInfo.InvariantCulture)).Append(' ');
         foreach (var line in lines)
         {
@@ -210,7 +212,7 @@ internal sealed partial class MainForm
             renderedEntries.Add((line, false));
             rtf.Append(@"\cf1 ");
             AppendRtfText(rtf, time + "  ");
-            rtf.Append(@"\cf").Append(source switch { "服务" => '2', "维护" => '3', _ => '4' }).Append(' ');
+            rtf.Append(@"\cf").Append(source switch { "服务" => '2', "维护" => '3', "TTS" => '6', _ => '4' }).Append(' ');
             AppendRtfText(rtf, source + "  ");
             rtf.Append(@"\cf5 ");
             AppendRtfText(rtf, message);

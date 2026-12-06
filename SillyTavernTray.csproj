@@ -8,14 +8,16 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>SillyTavernTray</AssemblyName>
     <RootNamespace>SillyTavernTray</RootNamespace>
-    <Version>1.5.1</Version>
+    <Version>1.6.0</Version>
     <ApplicationIcon>assets\tray.ico</ApplicationIcon>
-    <DefaultItemExcludes>$(DefaultItemExcludes);.tools\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.tools\**;local_models\**</DefaultItemExcludes>
     <!-- Custom controls are built entirely in code; they never use the WinForms designer. -->
     <NoWarn>$(NoWarn);WFO1000</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="tests\**\*.cs" />
     <None Remove="tests\**\*" />
+    <EmbeddedResource Include="tts_bridge\indextts_server.py" LogicalName="SillyTavernTray.tts_bridge.indextts_server.py" />
+    <EmbeddedResource Include="tts_bridge\preset_voices\*.mp3" LogicalName="SillyTavernTray.tts_bridge.preset_voices.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

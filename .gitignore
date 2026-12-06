@@ -6,3 +6,6 @@ release-out/
 .vs/
 *.user
 产品设计.md
+
+# 仅本机存放的模型代码、虚拟环境与权重文件（绝不上传 Git / GitHub）
+local_models/
