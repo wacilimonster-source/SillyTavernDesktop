@@ -4,6 +4,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.6.3] - 2026-12-06
+
+> 桥接服务正式支持 IndexTTS-2.5 自动识别、原生语速控制（`speed` → `duration_factor`）与中/英/日语言自动检测，RTX 4070 热推理提速至 RTF ≈ 0.63。
+
+### 新增与优化
+
+- **IndexTTS-2.5 自动兼容**：根据 `checkpoints/config.yaml` 中的 `version: 2.5` 自动加载 `indextts.infer_v2_5.IndexTTS2`（启用 `use_bf16`、`use_qwen_emo=True` 与 `use_accel=True`），仍完全向后兼容 IndexTTS-2.0 权重。
+- **原生语速与多语言支持**：将 `/v1/audio/speech` 的 `speed` 参数（`0.5~2.0`）自动换算为 2.5 的 `duration_factor`；根据输入文本自动识别 `zh` / `ja` / `en` 语言标签。
+
 ## [1.6.2] - 2026-12-06
 
 > IndexTTS-2 推理提速约 3 倍：启用 `flash_attn` + CUDA Graphs 加速引擎与启动后自动静默预热，热推理达到实时以上速度（RTF < 1）。

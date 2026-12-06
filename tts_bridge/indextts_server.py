@@ -13,6 +13,7 @@ import hmac
 import inspect
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -166,8 +167,25 @@ def _try_clear_cuda_cache() -> None:
         pass
 
 
+def _detect_is_v25(cfg_path: Path) -> bool:
+    try:
+        text = cfg_path.read_text(encoding="utf-8", errors="ignore")
+        return bool(re.search(r"^\s*version\s*:\s*['\"]?2\.5\b", text, re.MULTILINE))
+    except OSError:
+        return False
+
+
+def _detect_language(text: str) -> str:
+    # Hiragana / Katakana -> Japanese; CJK -> Chinese; otherwise English
+    if re.search(r"[\u3040-\u30ff]", text):
+        return "ja"
+    if re.search(r"[\u4e00-\u9fff]", text):
+        return "zh"
+    return "en"
+
+
 def load_indextts2_engine(config: BridgeConfig) -> tuple[Any, str, bool]:
-    """Load the local IndexTTS-2 model from project_dir without bundling weights."""
+    """Load the local IndexTTS-2 / 2.5 model from project_dir without bundling weights."""
     project_dir = config.project_dir.resolve()
     model_dir = config.resolved_model_dir().resolve()
     cfg_path = config.resolved_cfg_path().resolve()
@@ -190,6 +208,7 @@ def load_indextts2_engine(config: BridgeConfig) -> tuple[Any, str, bool]:
     except Exception as exc:
         raise RuntimeError(f"无法导入 PyTorch：{exc}") from exc
 
+    is_v25 = _detect_is_v25(cfg_path)
     actual_fp16 = bool(config.fp16 and device == "cuda")
     actual_accel = False
     if config.accel and device == "cuda":
@@ -207,8 +226,10 @@ def load_indextts2_engine(config: BridgeConfig) -> tuple[Any, str, bool]:
         except Exception:
             logger.info("未检测到 triton，s2mel torch.compile 自动回退为标准模式。")
 
+    model_label = "IndexTTS-2.5" if is_v25 else "IndexTTS-2"
     logger.info(
-        "正在加载 IndexTTS-2 模型 (device=%s, fp16=%s, accel=%s, torch_compile=%s, model_dir=%s)...",
+        "正在加载 %s 模型 (device=%s, half=%s, accel=%s, torch_compile=%s, model_dir=%s)...",
+        model_label,
         device,
         actual_fp16,
         actual_accel,
@@ -217,18 +238,23 @@ def load_indextts2_engine(config: BridgeConfig) -> tuple[Any, str, bool]:
     )
 
     try:
-        from indextts.infer_v2 import IndexTTS2  # type: ignore
+        if is_v25:
+            from indextts.infer_v2_5 import IndexTTS2  # type: ignore
+        else:
+            from indextts.infer_v2 import IndexTTS2  # type: ignore
     except Exception as exc:
-        raise RuntimeError(f"无法导入 indextts.infer_v2.IndexTTS2：{exc}") from exc
+        raise RuntimeError(f"无法导入 {model_label} 推理类：{exc}") from exc
 
     init_kwargs: dict[str, Any] = {
         "cfg_path": str(cfg_path),
         "model_dir": str(model_dir),
         "use_fp16": actual_fp16,
+        "use_bf16": actual_fp16,
         "use_cuda_kernel": False,
         "use_deepspeed": False,
         "use_accel": actual_accel,
         "use_torch_compile": actual_compile,
+        "use_qwen_emo": True,
     }
     try:
         sig = inspect.signature(IndexTTS2.__init__)
@@ -267,14 +293,18 @@ def _call_engine_infer(
     output_path: Path,
     emo_text: Optional[str],
     emo_alpha: float,
+    speed: float = 1.0,
 ) -> None:
     cleaned_emo = emo_text.strip() if emo_text else ""
     use_emo = len(cleaned_emo) > 0
+    duration_factor = round(max(0.5, min(2.0, 1.0 / max(0.25, speed))), 3)
 
     kwargs: dict[str, Any] = {
         "spk_audio_prompt": str(voice_path),
         "text": text,
         "output_path": str(output_path),
+        "lang": _detect_language(text),
+        "duration_factor": duration_factor,
         "use_emo_text": use_emo,
         "verbose": False,
     }
@@ -287,6 +317,12 @@ def _call_engine_infer(
         has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
         if not has_var_kw:
             kwargs = {k: v for k, v in kwargs.items() if k in sig.parameters}
+        else:
+            # Even with **generation_kwargs, only pass v2.5-specific params if explicitly declared
+            if "lang" not in sig.parameters:
+                kwargs.pop("lang", None)
+            if "duration_factor" not in sig.parameters:
+                kwargs.pop("duration_factor", None)
     except (TypeError, ValueError):
         pass
 
@@ -300,6 +336,7 @@ def _synthesize_sync(
     response_format: str,
     emo_text: Optional[str],
     emo_alpha: float,
+    speed: float = 1.0,
 ) -> tuple[bytes, str]:
     with tempfile.TemporaryDirectory(prefix="indextts_") as tmp_dir:
         wav_path = Path(tmp_dir) / "output.wav"
@@ -311,6 +348,7 @@ def _synthesize_sync(
                 output_path=wav_path,
                 emo_text=emo_text,
                 emo_alpha=emo_alpha,
+                speed=speed,
             )
         except Exception as exc:
             _try_clear_cuda_cache()
@@ -473,6 +511,7 @@ def create_app(
                 fmt,
                 req.emo_text,
                 req.emo_alpha,
+                req.speed,
             )
 
         return Response(content=audio_bytes, media_type=media_type)

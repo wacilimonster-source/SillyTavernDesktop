@@ -26,6 +26,8 @@ class FakeIndexTTS2:
         spk_audio_prompt: str,
         text: str,
         output_path: str,
+        lang: str = "zh",
+        duration_factor: float = 1.0,
         use_emo_text: bool = False,
         emo_text: str | None = None,
         emo_alpha: float = 0.6,
@@ -41,6 +43,8 @@ class FakeIndexTTS2:
                 {
                     "spk_audio_prompt": spk_audio_prompt,
                     "text": text,
+                    "lang": lang,
+                    "duration_factor": duration_factor,
                     "use_emo_text": use_emo_text,
                     "emo_text": emo_text,
                     "emo_alpha": emo_alpha,
