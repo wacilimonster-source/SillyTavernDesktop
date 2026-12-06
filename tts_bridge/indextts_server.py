@@ -61,6 +61,9 @@ class BridgeConfig:
     model_dir: Optional[Path] = None
     cfg_path: Optional[Path] = None
     fp16: bool = True
+    accel: bool = True
+    torch_compile: bool = False
+    warmup: bool = True
     api_key: str = ""
     host: str = "0.0.0.0"
     port: int = 8090
@@ -188,10 +191,28 @@ def load_indextts2_engine(config: BridgeConfig) -> tuple[Any, str, bool]:
         raise RuntimeError(f"无法导入 PyTorch：{exc}") from exc
 
     actual_fp16 = bool(config.fp16 and device == "cuda")
+    actual_accel = False
+    if config.accel and device == "cuda":
+        try:
+            import flash_attn  # type: ignore  # noqa: F401
+            actual_accel = True
+        except Exception:
+            logger.info("未检测到 flash_attn，GPT 加速引擎自动回退为标准模式。")
+
+    actual_compile = False
+    if config.torch_compile and device == "cuda":
+        try:
+            import triton  # type: ignore  # noqa: F401
+            actual_compile = True
+        except Exception:
+            logger.info("未检测到 triton，s2mel torch.compile 自动回退为标准模式。")
+
     logger.info(
-        "正在加载 IndexTTS-2 模型 (device=%s, fp16=%s, model_dir=%s)...",
+        "正在加载 IndexTTS-2 模型 (device=%s, fp16=%s, accel=%s, torch_compile=%s, model_dir=%s)...",
         device,
         actual_fp16,
+        actual_accel,
+        actual_compile,
         model_dir,
     )
 
@@ -206,6 +227,8 @@ def load_indextts2_engine(config: BridgeConfig) -> tuple[Any, str, bool]:
         "use_fp16": actual_fp16,
         "use_cuda_kernel": False,
         "use_deepspeed": False,
+        "use_accel": actual_accel,
+        "use_torch_compile": actual_compile,
     }
     try:
         sig = inspect.signature(IndexTTS2.__init__)
@@ -217,6 +240,23 @@ def load_indextts2_engine(config: BridgeConfig) -> tuple[Any, str, bool]:
 
     engine = IndexTTS2(**init_kwargs)
     logger.info("IndexTTS-2 模型加载完成。")
+    if config.warmup and device == "cuda":
+        voices = scan_voices(config.voices_dir)
+        if voices:
+            logger.info("正在执行首次静默预热（参考音色：%s）…", voices[0].id)
+            try:
+                with tempfile.TemporaryDirectory(prefix="indextts_warmup_") as tmp_dir:
+                    _call_engine_infer(
+                        engine=engine,
+                        voice_path=voices[0].path,
+                        text="你好。",
+                        output_path=Path(tmp_dir) / "warmup.wav",
+                        emo_text=None,
+                        emo_alpha=0.6,
+                    )
+                logger.info("首次静默预热完成，已进入高速推理状态。")
+            except Exception as exc:
+                logger.warning("静默预热跳过（不影响正常使用）：%s", exc)
     return engine, device, actual_fp16
 
 
@@ -449,6 +489,9 @@ def parse_args(argv: Optional[list[str]] = None) -> BridgeConfig:
     parser.add_argument("--cfg-path", default=None, help="Path to config.yaml (default: <model-dir>/config.yaml)")
     parser.add_argument("--voices-dir", required=True, help="Directory containing reference voice audio files")
     parser.add_argument("--fp16", action=argparse.BooleanOptionalAction, default=True, help="Enable FP16 inference (default: enabled)")
+    parser.add_argument("--accel", action=argparse.BooleanOptionalAction, default=True, help="Enable GPT2 flash-attn acceleration when available (default: enabled)")
+    parser.add_argument("--torch-compile", action=argparse.BooleanOptionalAction, default=False, help="Enable s2mel torch.compile when triton is available (default: disabled on Windows to avoid per-length recompilation)")
+    parser.add_argument("--warmup", action=argparse.BooleanOptionalAction, default=True, help="Run a short silent warmup after loading (default: enabled)")
     args = parser.parse_args(argv)
 
     return BridgeConfig(
@@ -457,6 +500,9 @@ def parse_args(argv: Optional[list[str]] = None) -> BridgeConfig:
         model_dir=Path(args.model_dir) if args.model_dir else None,
         cfg_path=Path(args.cfg_path) if args.cfg_path else None,
         fp16=bool(args.fp16),
+        accel=bool(args.accel),
+        torch_compile=bool(args.torch_compile),
+        warmup=bool(args.warmup),
         api_key=os.environ.get("INDEXTTS_API_KEY", ""),
         host=args.host,
         port=args.port,

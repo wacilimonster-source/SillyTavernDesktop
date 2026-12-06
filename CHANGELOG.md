@@ -4,6 +4,15 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.6.2] - 2026-12-06
+
+> IndexTTS-2 推理提速约 3 倍：启用 `flash_attn` + CUDA Graphs 加速引擎与启动后自动静默预热，热推理达到实时以上速度（RTF < 1）。
+
+### 优化
+
+- **自动启用官方 GPT 加速引擎（`use_accel=True`）**：桥接脚本启动时自动检测 `flash_attn`，存在时启用 CUDA Graphs 加速（无编译卡顿），不存在时自动回退标准模式不报错。
+- **启动后自动静默预热（`--warmup`）**：模型加载完成后自动执行一次 2 字短句预热并捕获 CUDA Graphs，消除首句冷启动卡顿，就绪后第一句对话即享高速推理。
+
 ## [1.6.1] - 2026-12-06
 
 > 修复点击「启动 TTS」后立刻被停止的按钮重复触发问题。
