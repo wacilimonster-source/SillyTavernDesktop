@@ -4,16 +4,29 @@ namespace SillyTavernTray.Ui.Dialogs;
 
 internal enum StopChoice { Wait, Force, Cancel }
 
+/// <summary>
+/// v3 modal dialog: content on Canvas, actions in a NavRail footer separated by a
+/// single 1px BorderSubtle line. No native MessageBox chrome is involved.
+/// </summary>
 internal sealed class ConfirmDialog : ThemedForm
 {
     public enum Outcome { Confirm, Secondary, Cancel }
 
     private readonly Panel body;
+    private readonly Panel footer;
     private readonly FlowLayoutPanel actions;
 
     public Outcome Result { get; private set; } = Outcome.Cancel;
 
-    private ConfirmDialog(string title, string message, string primary, string? secondary, string cancel, bool primaryDanger = false)
+    private ConfirmDialog(
+        string title,
+        string message,
+        string primary,
+        string? secondary,
+        string? cancel,
+        bool primaryDanger = false,
+        ButtonVariant secondaryVariant = ButtonVariant.DangerAccent,
+        bool secondaryDangerHover = false)
         : base(resizable: false)
     {
         Text = title;
@@ -23,19 +36,37 @@ internal sealed class ConfirmDialog : ThemedForm
         MaximizeBox = false;
         AccessibleName = title;
 
-        var pad = Draw.Scale(this, 22);
         var width = Draw.Scale(this, 440);
-        var bodyWidth = width - pad * 2;
+        var padX = Draw.Scale(this, 22);
+        var bodyWidth = width - padX * 2;
         var titleHeight = TextRenderer.MeasureText(title, Typography.Title).Height;
         var bodyHeight = TextRenderer.MeasureText(message, Typography.Body,
             new Size(bodyWidth, 2000), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
-        var buttonHeight = Draw.Scale(this, 34);
-        var height = pad + titleHeight + Draw.Scale(this, 8) + bodyHeight + Draw.Scale(this, 24) + buttonHeight + pad;
-        ClientSize = new Size(width, height);
+        var footerHeight = Draw.Scale(this, 56);
+        var contentHeight = Draw.Scale(this, 20) + titleHeight + Draw.Scale(this, 8) + bodyHeight + Draw.Scale(this, 18);
+        ClientSize = new Size(width, contentHeight + footerHeight + 2);
         BackColor = Theme.Current.Background;
 
-        body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Current.Background };
-        Controls.Add(body);
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Theme.Current.Background,
+            Margin = Padding.Empty
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, footerHeight));
+        Controls.Add(root);
+
+        body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Current.Background, Margin = Padding.Empty };
+        footer = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Current.NavRail, Margin = Padding.Empty };
+        footer.Paint += (_, e) =>
+        {
+            using var pen = new Pen(Theme.Current.Border);
+            e.Graphics.DrawLine(pen, 0, 0, footer.Width, 0);
+        };
 
         var titleLabel = new ThemedLabel
         {
@@ -43,7 +74,7 @@ internal sealed class ConfirmDialog : ThemedForm
             Font = Typography.Title,
             Tone = LabelTone.Primary,
             AutoSize = false,
-            Location = new Point(pad, pad),
+            Location = new Point(padX, Draw.Scale(this, 20)),
             Size = new Size(bodyWidth, titleHeight + Draw.Scale(this, 4))
         };
         var messageLabel = new ThemedLabel
@@ -52,7 +83,7 @@ internal sealed class ConfirmDialog : ThemedForm
             Font = Typography.Body,
             Tone = LabelTone.Secondary,
             AutoSize = false,
-            Location = new Point(pad, pad + titleHeight + Draw.Scale(this, 8)),
+            Location = new Point(padX, Draw.Scale(this, 20) + titleHeight + Draw.Scale(this, 8)),
             Size = new Size(bodyWidth, bodyHeight + Draw.Scale(this, 2))
         };
         body.Controls.Add(titleLabel);
@@ -60,53 +91,76 @@ internal sealed class ConfirmDialog : ThemedForm
 
         actions = new FlowLayoutPanel
         {
-            FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            BackColor = Color.Transparent
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty
         };
-        body.Controls.Add(actions);
 
-        var force = secondary is null ? null : DialogButton(secondary, primaryDanger ? ButtonVariant.DangerAccent : ButtonVariant.DangerAccent, DialogResult.None);
-        var primaryButton = DialogButton(primary, primaryDanger ? ButtonVariant.DangerAccent : ButtonVariant.Accent, DialogResult.OK);
-        var cancelButton = DialogButton(cancel, ButtonVariant.Quiet, DialogResult.Cancel);
-        cancelButton.DangerHover = false;
+        var secondaryButton = secondary is null ? null : DialogButton(secondary,
+            secondaryVariant, secondaryDangerHover, DialogResult.None);
+        var primaryButton = DialogButton(primary,
+            primaryDanger ? ButtonVariant.DangerAccent : ButtonVariant.Accent, dangerHover: false, DialogResult.OK);
+        var cancelButton = cancel is null ? null : DialogButton(cancel, ButtonVariant.Quiet, dangerHover: false, DialogResult.Cancel);
 
-        if (force is not null)
+        if (secondaryButton is not null)
         {
-            force.Click += (_, _) => { Result = Outcome.Secondary; DialogResult = DialogResult.OK; Close(); };
-            actions.Controls.Add(force);
+            secondaryButton.Click += (_, _) =>
+            {
+                Result = Outcome.Secondary;
+                DialogResult = DialogResult.OK;
+                Close();
+            };
+            actions.Controls.Add(secondaryButton);
         }
-        primaryButton.Click += (_, _) => { Result = Outcome.Confirm; DialogResult = DialogResult.OK; Close(); };
-        cancelButton.Click += (_, _) => { Result = Outcome.Cancel; DialogResult = DialogResult.Cancel; Close(); };
+        primaryButton.Click += (_, _) =>
+        {
+            Result = Outcome.Confirm;
+            DialogResult = DialogResult.OK;
+            Close();
+        };
         actions.Controls.Add(primaryButton);
-        actions.Controls.Add(cancelButton);
+        if (cancelButton is not null)
+        {
+            cancelButton.Click += (_, _) =>
+            {
+                Result = Outcome.Cancel;
+                DialogResult = DialogResult.Cancel;
+                Close();
+            };
+            actions.Controls.Add(cancelButton);
+        }
 
         AcceptButton = primaryButton;
-        CancelButton = cancelButton;
+        CancelButton = cancelButton ?? primaryButton;
 
         void PlaceActions()
         {
             actions.Location = new Point(
-                Math.Max(pad, body.ClientSize.Width - actions.Width - pad),
-                Math.Max(pad, body.ClientSize.Height - actions.Height - pad));
+                Math.Max(Draw.Scale(this, 18), footer.ClientSize.Width - actions.Width - Draw.Scale(this, 18)),
+                Math.Max(0, (footer.ClientSize.Height - actions.Height) / 2));
         }
-        body.Resize += (_, _) => PlaceActions();
+        footer.Resize += (_, _) => PlaceActions();
+        footer.Controls.Add(actions);
+        root.Controls.Add(body, 0, 0);
+        root.Controls.Add(footer, 0, 1);
         PlaceActions();
     }
 
-    private ThemedButton DialogButton(string text, ButtonVariant variant, DialogResult result)
+    private ThemedButton DialogButton(string text, ButtonVariant variant, bool dangerHover, DialogResult result)
     {
         var button = new ThemedButton
         {
             Text = text,
             Variant = variant,
             PreferredHeight = 34,
+            DangerHover = dangerHover,
             Margin = new Padding(Draw.Scale(this, 8), 0, 0, 0),
-            DialogResult = result
+            DialogResult = result,
+            AutoSize = false
         };
-        button.AutoSize = false;
         button.Size = button.GetPreferredSize(Size.Empty);
         button.AccessibleName = text;
         return button;
@@ -132,8 +186,18 @@ internal sealed class ConfirmDialog : ThemedForm
         return dialog.Result == Outcome.Confirm;
     }
 
-    protected override void ApplyTheme()
+    public static bool AskDiscardChanges(IWin32Window owner)
     {
-        if (body is not null) body.BackColor = Theme.Current.Background;
+        using var dialog = new ConfirmDialog(
+            "放弃未保存的更改？",
+            "你修改了部分设置但尚未保存，\n离开将还原本次更改（含外观预览）。",
+            primary: "继续编辑",
+            secondary: "放弃更改",
+            cancel: null,
+            secondaryVariant: ButtonVariant.Quiet,
+            secondaryDangerHover: true);
+        dialog.ShowDialog(owner);
+        return dialog.Result == Outcome.Secondary;
     }
+
 }

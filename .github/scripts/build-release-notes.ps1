@@ -79,7 +79,7 @@ if ($hasScreenshots) {
     ) -join "`n"
     $gallery = @(
         '<p align="center">',
-        "  <img src=`"$rawBase/main-light.png`" width=`"60%`" alt=`"Light theme`">",
+        "  <img src=`"$rawBase/main-logs.png`" width=`"60%`" alt=`"Log workspace`">",
         "  <img src=`"$rawBase/settings.png`" width=`"38%`" alt=`"Settings`">",
         '</p>'
     ) -join "`n"

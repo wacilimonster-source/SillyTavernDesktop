@@ -19,14 +19,15 @@ internal sealed class ToastHost : Control
         Width = 300;
         Height = 42;
         BackColor = Color.Transparent;
+        AccessibleRole = AccessibleRole.Alert;
         timer.Tick += (_, _) => { Visible = false; timer.Stop(); };
-        Theme.Bind(this);
     }
 
     public void Show(string text, ToastKind toastKind)
     {
         message = text;
         kind = toastKind;
+        AccessibleName = text;
         var p = Theme.Current;
         var measured = TextRenderer.MeasureText(text, Typography.Body, new Size(Draw.Scale(this, 280), 1000),
             TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);

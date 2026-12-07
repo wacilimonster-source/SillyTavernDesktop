@@ -15,11 +15,10 @@ internal sealed class LogRichTextBox : RichTextBox
         ScrollBars = RichTextBoxScrollBars.Vertical;
         Font = Typography.Mono;
         HideSelection = false;
-        Theme.Changed += ApplyTheme;
-        ApplyTheme();
+        ApplyColors();
     }
 
-    public void ApplyTheme()
+    public void ApplyColors()
     {
         if (IsDisposed) return;
         var p = Theme.Current;
@@ -39,7 +38,7 @@ internal sealed class LogRichTextBox : RichTextBox
         if (!IsHandleCreated) return;
         try
         {
-            var theme = Theme.IsDark ? "DarkMode_Explorer" : "Explorer";
+            const string theme = "DarkMode_Explorer";
             SetWindowTheme(Handle, theme, null);
             EnumChildWindows(Handle, (child, _) => { SetWindowTheme(child, theme, null); return true; }, IntPtr.Zero);
         }
@@ -61,7 +60,7 @@ internal sealed class LogRichTextBox : RichTextBox
         else if (m.Msg == 0x0115) // WM_VSCROLL
         {
             var code = (int)(long)m.WParam & 0xFFFF;
-            if (code is 0 or 2) ScrolledUp?.Invoke(); // SB_LINEUP / SB_PAGEUP
+            if (code is 0 or 2 or 5) ScrolledUp?.Invoke(); // SB_LINEUP / SB_PAGEUP / SB_THUMBTRACK
         }
     }
 
@@ -70,7 +69,6 @@ internal sealed class LogRichTextBox : RichTextBox
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) Theme.Changed -= ApplyTheme;
         base.Dispose(disposing);
     }
 }

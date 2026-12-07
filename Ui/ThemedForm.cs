@@ -4,9 +4,6 @@ namespace SillyTavernTray.Ui;
 
 internal class ThemedForm : Form
 {
-    private const int WM_SETTINGCHANGE = 0x001A;
-    private const int WM_THEMECHANGED = 0x031A;
-
     private readonly BorderlessResizeFilter? resizeFilter;
 
     public bool Resizable { get; }
@@ -23,7 +20,6 @@ internal class ThemedForm : Form
             resizeFilter = new BorderlessResizeFilter(this, 6);
             Application.AddMessageFilter(resizeFilter);
         }
-        Theme.Changed += OnThemeChanged;
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -33,23 +29,6 @@ internal class ThemedForm : Form
     }
 
     private void ApplyDwm() => Dwm.Apply(Handle);
-
-    protected virtual void ApplyTheme() { }
-
-    private void OnThemeChanged()
-    {
-        if (IsDisposed) return;
-        BackColor = Theme.Current.Border;
-        ApplyDwm();
-        ApplyTheme();
-        Invalidate(true);
-    }
-
-    protected override void WndProc(ref Message m)
-    {
-        if (m.Msg == WM_SETTINGCHANGE || m.Msg == WM_THEMECHANGED) Theme.Refresh();
-        base.WndProc(ref m);
-    }
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -61,7 +40,6 @@ internal class ThemedForm : Form
     {
         if (disposing)
         {
-            Theme.Changed -= OnThemeChanged;
             if (resizeFilter is not null) Application.RemoveMessageFilter(resizeFilter);
         }
         base.Dispose(disposing);

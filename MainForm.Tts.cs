@@ -4,13 +4,12 @@ using SillyTavernTray.Ui.Controls;
 
 namespace SillyTavernTray;
 
-// Local IndexTTS-2 voice service card, tray menu sync, and independent start/stop actions.
+// Local IndexTTS-2 voice service card (v3 unified Fluent card style) and independent start/stop actions.
 internal sealed partial class MainForm
 {
-    private readonly ToolStripMenuItem trayTtsStartStop = new("启动 TTS 服务");
     private RoundedPanel ttsCard = null!;
-    private StatusDot ttsDot = null!;
-    private ThemedLabel ttsTitleLabel = null!;
+    private CardFooterPanel ttsFooter = null!;
+    private StatusPill ttsPill = null!;
     private ThemedLabel ttsMetaLabel = null!;
     private ThemedLabel ttsEndpointLabel = null!;
     private ThemedButton ttsCopyButton = null!;
@@ -25,33 +24,40 @@ internal sealed partial class MainForm
         var card = new RoundedPanel
         {
             Dock = DockStyle.Fill,
-            Radius = S(10),
-            Padding = new Padding(S(14), S(10), S(14), S(10)),
-            BackColor = Color.Transparent,
-            Margin = new Padding(0, 0, 0, S(12))
+            Radius = S(12),
+            TopHighlight = true,
+            FillColor = Theme.Current.Surface,
+            BorderColor = Theme.Current.Border,
+            Padding = new Padding(1),
+            Margin = new Padding(0, 0, 0, S(10))
         };
 
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Color.Transparent };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, S(30)));
-        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, S(30)));
+        var shell = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent, Margin = Fill };
+        shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, S(38)));
 
-        var headerFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Color.Transparent, Margin = Fill };
-        ttsDot = new StatusDot { Margin = new Padding(0, S(7), S(8), 0), BackColor = Color.Transparent };
-        ttsTitleLabel = new ThemedLabel { Font = Typography.Section, Tone = LabelTone.Primary, Text = "IndexTTS-2 语音 · 已停止", AutoSize = true, Margin = new Padding(0, S(5), S(8), 0) };
-        ttsMetaLabel = new ThemedLabel { Font = Typography.Caption, Tone = LabelTone.Secondary, Text = "", AutoSize = true, Margin = new Padding(0, S(6), 0, 0) };
-        headerFlow.Controls.Add(ttsDot);
-        headerFlow.Controls.Add(ttsTitleLabel);
-        headerFlow.Controls.Add(ttsMetaLabel);
+        var top = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(S(18), S(9), S(14), S(6)), Margin = Fill };
+        var topGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Color.Transparent, Margin = Fill };
+        topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        topGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        topGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, S(24)));
+        topGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var rightActions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Margin = Fill };
+        var headFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Color.Transparent, Margin = Fill };
+        var title = new ThemedLabel { Font = Typography.Section, Tone = LabelTone.Primary, Text = "IndexTTS-2 语音", AutoSize = true, Margin = new Padding(0, S(2), S(8), 0) };
+        ttsPill = new StatusPill { Margin = new Padding(0, S(1), 0, 0) };
+        headFlow.Controls.AddRange([title, ttsPill]);
+
+        ttsMetaLabel = new ThemedLabel { Font = Typography.Caption, Tone = LabelTone.Secondary, Dock = DockStyle.Fill, AutoSize = false, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Margin = Fill };
+
+        var rightActions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(S(8), S(4), 0, 0) };
         ttsStartStopButton = new ThemedButton
         {
             Text = "启动 TTS",
             IconGlyph = Icons.Play,
             Variant = ButtonVariant.Secondary,
             PreferredHeight = 28,
+            Font = Typography.Caption,
             Margin = new Padding(S(6), 0, 0, 0),
             AccessibleName = "启动或停止 TTS 语音服务"
         };
@@ -62,72 +68,53 @@ internal sealed partial class MainForm
             IconGlyph = Icons.Restart,
             Variant = ButtonVariant.Quiet,
             PreferredHeight = 28,
+            Font = Typography.Caption,
             Visible = false,
             Margin = Fill,
             AccessibleName = "重启 TTS 语音服务"
         };
         ttsRestartButton.Click += async (_, _) => await RestartTtsAsync();
-        rightActions.Controls.Add(ttsStartStopButton);
-        rightActions.Controls.Add(ttsRestartButton);
+        rightActions.Controls.AddRange([ttsStartStopButton, ttsRestartButton]);
 
-        var bottomLeft = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 1, BackColor = Color.Transparent, Margin = Fill };
-        ttsEndpointLabel = new ThemedLabel
-        {
-            Dock = DockStyle.Fill,
-            AutoSize = false,
-            Font = Typography.Caption,
-            Tone = LabelTone.Secondary,
-            TextAlign = ContentAlignment.MiddleLeft,
-            AutoEllipsis = true,
-            Margin = Fill
-        };
-        bottomLeft.Controls.Add(ttsEndpointLabel, 0, 0);
+        topGrid.Controls.Add(headFlow, 0, 0);
+        topGrid.Controls.Add(ttsMetaLabel, 0, 1);
+        topGrid.Controls.Add(rightActions, 1, 0);
+        topGrid.SetRowSpan(rightActions, 2);
+        top.Controls.Add(topGrid);
 
-        var bottomRight = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Margin = Fill };
-        ttsCopyButton = new ThemedButton
-        {
-            Text = "复制地址",
-            IconGlyph = Icons.Copy,
-            Variant = ButtonVariant.Secondary,
-            PreferredHeight = 26,
-            Font = Typography.Caption,
-            Visible = false,
-            Margin = new Padding(S(6), S(2), 0, 0),
-            AccessibleName = "复制 TTS 接入地址"
-        };
+        // CardFooter
+        ttsFooter = new CardFooterPanel { Dock = DockStyle.Fill, BackColor = Theme.Current.SurfaceFooter, Padding = new Padding(S(16), S(5), S(12), S(5)), Margin = Fill, Radius = 11 };
+        ttsFooter.Paint += (_, e) => { using var pen = new Pen(Theme.Current.Border); e.Graphics.DrawLine(pen, 0, 0, ttsFooter.Width, 0); };
+
+        var footGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent, Margin = Fill };
+        footGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        footGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        var footLeft = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent, Margin = Fill };
+        footLeft.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        footLeft.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footLeft.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        ttsEndpointLabel = new ThemedLabel { Dock = DockStyle.Fill, AutoSize = false, Font = Typography.Mono, Tone = LabelTone.Secondary, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Margin = Fill };
+        ttsCopyButton = new ThemedButton { Text = "复制", IconGlyph = Icons.Copy, Variant = ButtonVariant.Secondary, PreferredHeight = 26, Font = Typography.Caption, Visible = false, Margin = new Padding(S(6), 0, S(6), 0), AccessibleName = "复制 TTS 接入地址" };
         ttsCopyButton.Click += (_, _) => CopyTtsEndpoint();
-        ttsDocsButton = new ThemedButton
-        {
-            Text = "接口文档",
-            IconGlyph = Icons.OpenExternal,
-            Variant = ButtonVariant.Quiet,
-            PreferredHeight = 26,
-            Font = Typography.Caption,
-            Visible = false,
-            Margin = new Padding(S(4), S(2), 0, 0),
-            AccessibleName = "打开 TTS Swagger 接口文档"
-        };
-        ttsDocsButton.Click += (_, _) => OpenPath(tts.LocalDocsUrl);
-        ttsVoicesButton = new ThemedButton
-        {
-            Text = "音色目录",
-            IconGlyph = Icons.Folder,
-            Variant = ButtonVariant.Quiet,
-            PreferredHeight = 26,
-            Font = Typography.Caption,
-            Margin = new Padding(0, S(2), 0, 0),
-            AccessibleName = "打开音色参考目录"
-        };
-        ttsVoicesButton.Click += (_, _) => OpenTtsVoicesDirectory();
-        bottomRight.Controls.Add(ttsCopyButton);
-        bottomRight.Controls.Add(ttsDocsButton);
-        bottomRight.Controls.Add(ttsVoicesButton);
+        footLeft.Controls.Add(ttsEndpointLabel, 0, 0);
+        footLeft.Controls.Add(ttsCopyButton, 1, 0);
 
-        grid.Controls.Add(headerFlow, 0, 0);
-        grid.Controls.Add(rightActions, 1, 0);
-        grid.Controls.Add(bottomLeft, 0, 1);
-        grid.Controls.Add(bottomRight, 1, 1);
-        card.Controls.Add(grid);
+        var footRight = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Margin = Fill };
+        ttsVoicesButton = new ThemedButton { Text = "音色目录", IconGlyph = Icons.Folder, Variant = ButtonVariant.Quiet, PreferredHeight = 26, Font = Typography.Caption, Margin = Fill, AccessibleName = "打开音色参考目录" };
+        ttsVoicesButton.Click += (_, _) => OpenTtsVoicesDirectory();
+        ttsDocsButton = new ThemedButton { Text = "接口文档", IconGlyph = Icons.OpenExternal, Variant = ButtonVariant.Quiet, PreferredHeight = 26, Font = Typography.Caption, Visible = false, Margin = new Padding(0, 0, S(4), 0), AccessibleName = "打开 TTS Swagger 接口文档" };
+        ttsDocsButton.Click += (_, _) => OpenPath(tts.LocalDocsUrl);
+        footRight.Controls.AddRange([ttsVoicesButton, ttsDocsButton]);
+
+        footGrid.Controls.Add(footLeft, 0, 0);
+        footGrid.Controls.Add(footRight, 1, 0);
+        ttsFooter.Controls.Add(footGrid);
+
+        shell.Controls.Add(top, 0, 0);
+        shell.Controls.Add(ttsFooter, 0, 1);
+        card.Controls.Add(shell);
         return card;
     }
 
@@ -146,23 +133,24 @@ internal sealed partial class MainForm
             _ => StatusTone.Stopped
         };
 
-        var surface = tone == StatusTone.Stopped ? p.Surface : p.ToneSurface(tone);
-        ttsCard.FillColor = surface;
-        ttsCard.BorderColor = tone == StatusTone.Stopped ? p.Border : Draw.Blend(p.ToneColor(tone), p.Border, 0.72);
-        ttsCard.Invalidate();
-        ttsDot.DotColor = p.ToneColor(tone);
-
+        var configured = TtsController.ValidateConfiguration(settings) is null;
         var statusWord = state switch
         {
-            TtsState.Starting => "正在启动…",
-            TtsState.Loading => "模型加载中…",
+            TtsState.Starting => "正在启动",
+            TtsState.Loading => "模型加载中",
             TtsState.Ready => "已就绪",
-            TtsState.Stopping => "正在停止…",
+            TtsState.Stopping => "正在停止",
             TtsState.Occupied => "端口被占用",
             TtsState.Failed => "异常",
-            _ => "已停止"
+            _ => configured ? "已停止" : "未配置"
         };
-        ttsTitleLabel.Text = $"IndexTTS-2 语音 · {statusWord}";
+
+        ttsCard.FillColor = p.Surface;
+        ttsCard.BorderColor = p.Border;
+        ttsCard.AccentBarColor = tone == StatusTone.Running ? p.Teal : p.ToneColor(tone);
+        ttsCard.Invalidate();
+        ttsFooter.BackColor = p.SurfaceFooter;
+        ttsPill.ApplyTone(tone, statusWord, useTealForRunning: true);
 
         var health = tts.Health;
         if (state == TtsState.Ready && health is not null)
@@ -172,7 +160,7 @@ internal sealed partial class MainForm
         }
         else if (state is TtsState.Starting or TtsState.Loading)
         {
-            ttsMetaLabel.Text = $"端口 {tts.ActivePort} · {(settings.TtsUseFp16 ? "FP16" : "FP32")}";
+            ttsMetaLabel.Text = $"端口 {tts.ActivePort} · {(settings.TtsUseFp16 ? "FP16" : "FP32")} · 正在加载权重…";
         }
         else
         {
@@ -181,12 +169,11 @@ internal sealed partial class MainForm
 
         var isReady = state == TtsState.Ready;
         var hasProcess = tts.HasOwnedProcess;
-        var configured = TtsController.ValidateConfiguration(settings) is null;
 
         if (isReady)
         {
             var endpoint = tts.EndpointUrl;
-            var scope = tts.ActiveAllowLan ? "局域网接入" : "本机接入";
+            var scope = tts.ActiveAllowLan ? "局域网" : "本机";
             ttsEndpointLabel.Text = $"{scope}：{endpoint}";
             ttsEndpointLabel.Tone = LabelTone.Primary;
         }
@@ -203,38 +190,34 @@ internal sealed partial class MainForm
         else
         {
             ttsEndpointLabel.Text = configured
-                ? "未运行（打游戏时保持关闭可完全释放显存）"
-                : "尚未配置 IndexTTS-2 目录或 Python 路径，请点右上角「设置」";
+                ? "未运行 · 显存已完全释放"
+                : "尚未配置 IndexTTS-2 目录或 Python 路径";
             ttsEndpointLabel.Tone = LabelTone.Tertiary;
         }
 
         ttsCopyButton.Visible = isReady;
         ttsDocsButton.Visible = isReady;
-        ttsCopyButton.Backdrop = surface;
-        ttsDocsButton.Backdrop = surface;
-        ttsVoicesButton.Backdrop = surface;
+        ttsCopyButton.Backdrop = p.SurfaceFooter;
+        ttsDocsButton.Backdrop = p.SurfaceFooter;
+        ttsVoicesButton.Backdrop = p.SurfaceFooter;
 
         ttsStartStopButton.Enabled = !ttsBusy && state != TtsState.Stopping && !reallyClosing;
-        ttsStartStopButton.Text = hasProcess ? "停止 TTS" : "启动 TTS";
-        ttsStartStopButton.IconGlyph = hasProcess ? Icons.Stop : Icons.Play;
+        ttsStartStopButton.Text = hasProcess ? "停止 TTS"
+            : state is TtsState.Failed or TtsState.Occupied ? "重试启动"
+            : !configured ? "前往配置" : "启动 TTS";
+        ttsStartStopButton.IconGlyph = hasProcess ? Icons.Stop
+            : state is TtsState.Failed or TtsState.Occupied ? Icons.Restart
+            : !configured ? Icons.Settings : Icons.Play;
         ttsStartStopButton.DangerHover = hasProcess;
-        ttsStartStopButton.Backdrop = surface;
+        ttsStartStopButton.Backdrop = p.Surface;
         ttsStartStopButton.Size = ttsStartStopButton.GetPreferredSize(Size.Empty);
 
         ttsRestartButton.Visible = hasProcess && state != TtsState.Stopping;
         ttsRestartButton.Enabled = !ttsBusy && hasProcess && !reallyClosing;
-        ttsRestartButton.Backdrop = surface;
+        ttsRestartButton.Backdrop = p.Surface;
 
-        trayTtsStartStop.Text = hasProcess ? "停止 TTS 服务" : "启动 TTS 服务";
-        trayTtsStartStop.Enabled = !ttsBusy && state != TtsState.Stopping && !reallyClosing;
-        var trayGlyph = hasProcess ? Icons.Stop : Icons.Play;
-        if (trayGlyphs.TryGetValue(trayTtsStartStop, out var oldGlyph) && oldGlyph != trayGlyph)
-        {
-            trayGlyphs[trayTtsStartStop] = trayGlyph;
-            var oldImg = trayTtsStartStop.Image;
-            trayTtsStartStop.Image = Icons.ToBitmap(trayGlyph, S(16), p.TextSecondary);
-            oldImg?.Dispose();
-        }
+        SetTrayIcon(TrayStatus.ColorFor(lastMainTone), isReady);
+        SyncTrayFlyout();
     }
 
     private async Task ToggleTtsAsync()
@@ -243,7 +226,7 @@ internal sealed partial class MainForm
         if (!tts.HasOwnedProcess && TtsController.ValidateConfiguration(settings) is { } configError)
         {
             ShowToast(configError, ToastKind.Warning);
-            ShowSettings();
+            ShowSettings(SettingsTab.Tts);
             return;
         }
         ttsBusy = true;
@@ -290,12 +273,23 @@ internal sealed partial class MainForm
         catch (Exception ex) { log.Write("TTS", "随托盘启动失败：" + ex.Message); }
     }
 
+    private bool TryCopyTtsEndpoint(bool showToast)
+    {
+        if (tts.State != TtsState.Ready) return false;
+        var url = tts.EndpointUrl;
+        try { Clipboard.SetText(url); }
+        catch (ExternalException)
+        {
+            if (showToast) ShowToast("复制失败，剪贴板被其他程序占用。", ToastKind.Warning);
+            return false;
+        }
+        if (showToast) ShowToast($"已复制 TTS 地址：{url}", ToastKind.Success);
+        return true;
+    }
+
     private async void CopyTtsEndpoint()
     {
-        if (tts.State != TtsState.Ready) return;
-        var url = tts.EndpointUrl;
-        try { Clipboard.SetText(url); } catch (ExternalException) { return; }
-        ShowToast($"已复制 TTS 地址：{url}", ToastKind.Success);
+        if (!TryCopyTtsEndpoint(showToast: true)) return;
         var original = ttsCopyButton.IconGlyph;
         ttsCopyButton.IconGlyph = Icons.Check;
         ttsCopyButton.IconColorOverride = Theme.Current.SuccessText;

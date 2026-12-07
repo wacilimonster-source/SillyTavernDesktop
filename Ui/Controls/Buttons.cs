@@ -12,6 +12,7 @@ internal class ThemedButton : Control, IButtonControl
     public string? IconGlyph { get; set; }
     public string? Caption { get; set; }
     public Color? IconColorOverride { get; set; }
+    public Color? TextColorOverride { get; set; }
     public bool DangerHover { get; set; }
     public Color? Backdrop { get; set; }
     public int PreferredHeight { get; set; } = 32;
@@ -31,7 +32,6 @@ internal class ThemedButton : Control, IButtonControl
         TabStop = true;
         Cursor = Cursors.Hand;
         AccessibleRole = AccessibleRole.PushButton;
-        Theme.Bind(this);
     }
 
     public override Size GetPreferredSize(Size proposedSize)
@@ -47,7 +47,8 @@ internal class ThemedButton : Control, IButtonControl
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        using (var board = new SolidBrush(Backdrop ?? Theme.Current.Background))
+        var backdrop = Draw.ResolveBackdrop(this, Backdrop);
+        using (var board = new SolidBrush(backdrop))
             e.Graphics.FillRectangle(board, ClientRectangle);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         var p = Theme.Current;
@@ -55,7 +56,7 @@ internal class ThemedButton : Control, IButtonControl
         var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
         var radius = (int)Math.Round((Variant == ButtonVariant.Quiet ? 6 : 8) * scale);
 
-        var fill = Backdrop ?? (Variant == ButtonVariant.Quiet ? p.Background : p.Surface);
+        var fill = Variant == ButtonVariant.Quiet ? backdrop : p.Surface;
         Color border = Color.Transparent;
         Color textColor;
 
@@ -95,6 +96,7 @@ internal class ThemedButton : Control, IButtonControl
         Draw.FillRounded(e.Graphics, bounds, radius, fill);
         if (border != Color.Transparent) Draw.StrokeRounded(e.Graphics, bounds, radius, border);
 
+        if (TextColorOverride is { } overrideColor && Enabled) textColor = overrideColor;
         var iconColor = IconColorOverride ?? (Variant is ButtonVariant.Accent or ButtonVariant.DangerAccent
             ? textColor
             : (Enabled ? (hover && DangerHover ? p.DangerText : p.TextSecondary) : p.TextDisabled));
@@ -118,7 +120,7 @@ internal class ThemedButton : Control, IButtonControl
         if (Focused && ShowFocusCues) Draw.FocusRing(e.Graphics, bounds, radius, p.FocusRing);
     }
 
-    private Color Hover(Color color) => Theme.IsDark ? Draw.Blend(color, Color.White, 0.12) : Draw.Blend(color, Color.Black, 0.08);
+    private Color Hover(Color color) => Draw.Blend(color, Color.White, 0.12);
 
     public void PerformClick()
     {
@@ -201,7 +203,6 @@ internal sealed class ThemedIconButton : Control
         TabStop = true;
         Cursor = Cursors.Hand;
         AccessibleRole = AccessibleRole.PushButton;
-        Theme.Bind(this);
     }
 
     public void PerformClick()
@@ -224,7 +225,7 @@ internal sealed class ThemedIconButton : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        var backdrop = Backdrop ?? Theme.Current.Background;
+        var backdrop = Draw.ResolveBackdrop(this, Backdrop);
         using (var board = new SolidBrush(backdrop))
             e.Graphics.FillRectangle(board, ClientRectangle);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;

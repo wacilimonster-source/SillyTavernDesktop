@@ -67,7 +67,7 @@ class BridgeConfig:
     warmup: bool = True
     api_key: str = ""
     host: str = "0.0.0.0"
-    port: int = 8090
+    port: int = 10080
 
     def resolved_model_dir(self) -> Path:
         return self.model_dir if self.model_dir is not None else self.project_dir / "checkpoints"
@@ -522,7 +522,7 @@ def create_app(
 def parse_args(argv: Optional[list[str]] = None) -> BridgeConfig:
     parser = argparse.ArgumentParser(description="IndexTTS-2 local HTTP bridge for SillyTavernDesktop")
     parser.add_argument("--host", default="0.0.0.0", help="Bind host (default: 0.0.0.0)")
-    parser.add_argument("--port", type=int, default=8090, help="Bind port (default: 8090)")
+    parser.add_argument("--port", type=int, default=10080, help="Bind port (default: 10080)")
     parser.add_argument("--project-dir", required=True, help="Path to local IndexTTS-2 project directory")
     parser.add_argument("--model-dir", default=None, help="Path to checkpoints directory (default: <project-dir>/checkpoints)")
     parser.add_argument("--cfg-path", default=None, help="Path to config.yaml (default: <model-dir>/config.yaml)")

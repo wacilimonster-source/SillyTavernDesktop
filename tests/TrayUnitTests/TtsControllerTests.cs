@@ -10,7 +10,7 @@ public class TtsControllerTests
     public void AppSettings_DefaultTtsValues_AreSafeForVramAndLan()
     {
         var settings = new AppSettings();
-        Assert.Equal(8090, settings.TtsPort);
+        Assert.Equal(10080, settings.TtsPort);
         Assert.True(settings.TtsAllowLan);
         Assert.True(settings.TtsUseFp16);
         Assert.False(settings.StartTtsOnLaunch);
@@ -71,16 +71,14 @@ public class TtsControllerTests
         const string legacyJson = """
         {
           "InstallDirectory": "C:\\SillyTavern",
-          "StartServerOnLaunch": true,
-          "Appearance": 2
+          "StartServerOnLaunch": true
         }
         """;
 
         var loaded = JsonSerializer.Deserialize<AppSettings>(legacyJson);
         Assert.NotNull(loaded);
         Assert.Equal(@"C:\SillyTavern", loaded!.InstallDirectory);
-        Assert.Equal(2, loaded.Appearance);
-        Assert.Equal(8090, loaded.TtsPort);
+        Assert.Equal(10080, loaded.TtsPort);
         Assert.True(loaded.TtsAllowLan);
         Assert.True(loaded.TtsUseFp16);
         Assert.False(loaded.StartTtsOnLaunch);

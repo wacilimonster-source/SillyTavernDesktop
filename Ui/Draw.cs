@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using SillyTavernTray.Ui.Controls;
 
 namespace SillyTavernTray.Ui;
 
@@ -19,6 +20,21 @@ internal static class Draw
         return path;
     }
 
+    /// <summary>Path whose bottom-left and bottom-right corners follow the card radius.</summary>
+    public static GraphicsPath BottomRoundedRect(Rectangle bounds, int radius)
+    {
+        var path = new GraphicsPath();
+        if (bounds.Width <= 0 || bounds.Height <= 0) { path.AddRectangle(bounds); return path; }
+        var r = Math.Max(0, Math.Min(radius, Math.Min(bounds.Width, bounds.Height) / 2));
+        if (r == 0) { path.AddRectangle(bounds); return path; }
+        var d = r * 2;
+        path.AddLine(bounds.Left, bounds.Top, bounds.Right, bounds.Top);
+        path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+        path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
     public static Color Blend(Color a, Color b, double t)
     {
         t = Math.Clamp(t, 0, 1);
@@ -27,6 +43,22 @@ internal static class Draw
             (int)Math.Round(a.R + (b.R - a.R) * t),
             (int)Math.Round(a.G + (b.G - a.G) * t),
             (int)Math.Round(a.B + (b.B - a.B) * t));
+    }
+
+    /// <summary>
+    /// Resolves the actual painted background color of the nearest opaque ancestor
+    /// (such as a RoundedPanel card or CardFooter panel) so self-drawn rounded child
+    /// controls never leave rectangular background artifacts around their corners.
+    /// </summary>
+    public static Color ResolveBackdrop(Control control, Color? explicitBackdrop = null)
+    {
+        if (explicitBackdrop is { } c && c != Color.Transparent) return c;
+        for (var p = control.Parent; p is not null; p = p.Parent)
+        {
+            if (p is RoundedPanel rp) return rp.FillColor ?? Theme.Current.Surface;
+            if (p.BackColor != Color.Transparent && p.BackColor.A == 255) return p.BackColor;
+        }
+        return Theme.Current.Background;
     }
 
     public static void FillRounded(Graphics g, Rectangle bounds, int radius, Color fill)
@@ -76,6 +108,7 @@ internal static class Icons
     public const string Warning = "\uE7BA";
     public const string Error = "\uEA39";
     public const string ChevronDown = "\uE70D";
+    public const string ChevronUp = "\uE70E";
     public const string More = "\uE712";
     public const string History = "\uE81C";
     public const string Minimize = "\uE921";
@@ -83,6 +116,10 @@ internal static class Icons
     public const string AppWindow = "\uE737";
     public const string Down = "\uE74B";
     public const string Info = "\uE946";
+    public const string Reveal = "\uE7B3";
+    public const string Hide = "\uED1A";
+    public const string Sparkle = "\uE734";
+    public const string Microphone = "\uE720";
 
     public const TextFormatFlags GlyphFlags =
         TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |

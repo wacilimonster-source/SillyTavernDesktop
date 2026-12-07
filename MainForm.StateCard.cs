@@ -3,8 +3,8 @@ using SillyTavernTray.Ui.Controls;
 
 namespace SillyTavernTray;
 
-// Status card rendering: UpdateDisplay is the single place that maps app state onto
-// controls, plus the elapsed/compact helpers it needs.
+// Status card rendering: UpdateDisplay maps app state onto the v3 Hero card,
+// compact maintenance card, onboarding card, tray flyout, and dual-dot tray icon.
 internal sealed partial class MainForm
 {
     private readonly System.Windows.Forms.Timer busyTimer = new() { Interval = 1000 };
@@ -14,6 +14,9 @@ internal sealed partial class MainForm
     private IReadOnlyList<ViewAction>? lastActionSet;
     private StatusTone? lastActionTone;
     private string? lastTrayText;
+    private StatusTone lastMainTone = StatusTone.Stopped;
+    private string lastMainTitle = "已停止";
+    private string lastMainMeta = "";
 
     private (int ProcessId, string Name)? QueryOccupier(int port)
     {
@@ -50,7 +53,7 @@ internal sealed partial class MainForm
         string metadata;
         if (config is not null)
         {
-            metadata = $"ST {config.Version} · 端口 {config.Port} · {branch} · {securityWord}";
+            metadata = $"ST {config.Version} · {branch} · 端口 {config.Port} · {securityWord}";
             if (server.State == ServerState.Running && runningSinceUtc is { } since)
                 metadata += " · 已运行 " + FormatDuration(DateTime.UtcNow - since);
             if (server.State == ServerState.Failed)
@@ -63,7 +66,6 @@ internal sealed partial class MainForm
         }
         else metadata = $"管理器 {ManagerVersion.Current} · 等待读取 ST 配置";
 
-        // The occupied note guides the user instead of repeating the meta line (v2 §4.3).
         var stateDetail = server.State == ServerState.Occupied
             ? "若为上次异常退出留下的服务，可结束该进程后点「重新检测」。管理器不会结束或接管其他进程。"
             : server.Detail;
@@ -71,18 +73,27 @@ internal sealed partial class MainForm
         var state = AppStateFactory.Compute(server.State, server.HasOwnedProcess, busyOperation, configuration, stateDetail, metadata,
             currentSteps, canCancel);
 
-        statusCard.FillColor = p.ToneSurface(state.Tone);
-        statusCard.BorderColor = state.Tone == StatusTone.Stopped
-            ? p.Border
-            : Draw.Blend(p.ToneColor(state.Tone), p.Border, 0.72);
-        statusCard.Invalidate();
-        statusDot.DotColor = p.ToneColor(state.Tone);
-        statusLabel.Text = state.Title;
-        metaLabel.Text = state.Note is null ? state.Metadata : state.Metadata + "  ·  " + state.Note;
-        metaLabel.Tone = state.Note is null ? LabelTone.Secondary
-            : state.Tone == StatusTone.Error ? LabelTone.Danger : LabelTone.Warning;
+        lastMainTone = state.Tone;
+        lastMainTitle = state.Title;
+        lastMainMeta = metadata;
 
-        // Watchdog badge: visible for 30 minutes after an automatic restart or until the next manual action.
+        // v3 Fluent Hero Card: pure Surface fill + 3px left semantic accent bar + StatusPill
+        statusCard.FillColor = p.Surface;
+        statusCard.BorderColor = p.Border;
+        statusCard.AccentBarColor = p.ToneColor(state.Tone);
+        statusCard.Invalidate();
+        statusPill.ApplyTone(state.Tone, state.Title);
+        metaLabel.Text = state.Metadata;
+
+        var hasNote = !string.IsNullOrWhiteSpace(state.Note);
+        noteLabel.Visible = hasNote;
+        if (hasNote)
+        {
+            noteLabel.Text = state.Note;
+            noteLabel.Tone = state.Tone == StatusTone.Error ? LabelTone.Danger : LabelTone.Warning;
+        }
+
+        // Watchdog badge
         var showBadge = !state.OnboardingVisible && WatchdogBadgeActive &&
                         server.State is ServerState.Running or ServerState.Failed && busyOperation == BusyOperation.None;
         watchdogBadge.Visible = showBadge;
@@ -95,17 +106,24 @@ internal sealed partial class MainForm
                 (paused ? "连续超限，自动重启已暂停 10 分钟。" : ""));
         }
 
-        // Status card height follows the busy extras: progress line, step bar and cancel row.
+        // Dynamic Hero Card row heights
         var showSteps = state.ShowProgress && state.Steps is { Count: > 0 };
         var showCancel = state.ShowProgress && busyOperation is BusyOperation.Updating or BusyOperation.Repairing;
-        statusGrid.RowStyles[2].Height = state.ShowProgress ? 0 : S(34);
+        statusGrid.RowStyles[2].Height = hasNote ? S(20) : 0;
         statusGrid.RowStyles[3].Height = state.ShowProgress ? S(26) : 0;
         statusGrid.RowStyles[4].Height = showSteps ? S(30) : 0;
         statusGrid.RowStyles[5].Height = showCancel ? S(26) : 0;
-        layout.RowStyles[0].Height = S(124) - (state.ShowProgress ? S(34) : 0)
-            + (state.ShowProgress ? S(26) : 0) + (showSteps ? S(30) : 0) + (showCancel ? S(26) : 0);
+
+        statusFooter.Visible = !state.ShowProgress;
+        statusFooterRow.Height = state.ShowProgress ? 0 : S(44);
+        var cardHeight = (state.ShowProgress ? S(80) : S(124))
+            + (hasNote ? S(20) : 0)
+            + (state.ShowProgress ? S(26) : 0)
+            + (showSteps ? S(30) : 0)
+            + (showCancel ? S(26) : 0);
+        layout.RowStyles[1].Height = cardHeight;
+
         progressFlow.Visible = state.ShowProgress;
-        statusActions.Visible = !state.ShowProgress;
         progressLabel.Text = state.ProgressLabel.TrimEnd('…');
         UpdateBusyElapsed();
         if (showSteps && state.Steps is { } steps) stepProgress.SetSteps(steps);
@@ -119,7 +137,7 @@ internal sealed partial class MainForm
         }
 
         primaryKind = state.PrimaryKind;
-        primaryButton.Backdrop = p.ToneSurface(state.Tone);
+        primaryButton.Backdrop = p.Surface;
         primaryButton.Visible = !state.ShowProgress && state.PrimaryKind != PrimaryActionKind.None;
         if (primaryButton.Visible)
         {
@@ -129,44 +147,35 @@ internal sealed partial class MainForm
             primaryButton.Size = primaryButton.GetPreferredSize(Size.Empty);
         }
 
-        RebuildStatusActions(state, p);
-
+        // CardFooter address + actions
+        statusFooter.BackColor = p.SurfaceFooter;
         var addressEnabled = state.AddressEnabled;
+        addressPicker.Visible = addressEnabled;
+        copyAddressButton.Visible = addressEnabled;
+        addressPlaceholder.Visible = !addressEnabled;
         addressPicker.Enabled = addressEnabled;
         copyAddressButton.Enabled = addressEnabled;
         UpdateAddressText();
         if (addressEnabled) PopulateAddresses();
+        RebuildStatusActions(state, p);
 
+        // Maintenance card
         var maintenanceEnabled = busyOperation == BusyOperation.None && configuration is ConfigurationState.Configured or ConfigurationState.Pending;
         checkUpdateButton.Enabled = updateButton.Enabled = repairButton.Enabled = maintenanceEnabled;
+        if (lastMaintenance is { } lm)
+            maintenanceSubLabel.Text = $"上次维护：{lm.Kind}（{lm.Time:MM-dd HH:mm}）";
 
+        // Onboarding vs normal overview
         var showOnboarding = state.OnboardingVisible;
         onboarding.Visible = showOnboarding;
-        logSection.Visible = !showOnboarding;
-        if (logRow is not null && onboardingRow is not null)
-        {
-            if (showOnboarding)
-            {
-                logRow.SizeType = SizeType.Absolute;
-                logRow.Height = 0;
-                onboardingRow.SizeType = SizeType.Percent;
-                onboardingRow.Height = 100;
-            }
-            else
-            {
-                onboardingRow.SizeType = SizeType.Absolute;
-                onboardingRow.Height = 0;
-                logRow.SizeType = SizeType.Percent;
-                logRow.Height = 100;
-            }
-            layout.PerformLayout();
-        }
+        layout.Visible = !showOnboarding;
 
+        // Pending manager update banner
         var pending = ReadPendingUpdate();
         var showBanner = pending is { Failed: false } && !bannerDismissed && busyOperation == BusyOperation.None;
         if (bannerRow is not null)
         {
-            bannerRow.Height = showBanner ? S(60) : 0;
+            bannerRow.Height = showBanner ? S(50) : 0;
             banner.Visible = showBanner;
             if (showBanner)
             {
@@ -176,50 +185,19 @@ internal sealed partial class MainForm
             layout.PerformLayout();
         }
 
-        var running = server.HasOwnedProcess;
-        trayStartStop.Text = running ? "停止服务" : "启动服务";
-        var startStopGlyph = running ? Icons.Stop : Icons.Play;
-        if (trayGlyphs.TryGetValue(trayStartStop, out var currentGlyph) && currentGlyph != startStopGlyph)
-        {
-            trayGlyphs[trayStartStop] = startStopGlyph;
-            var oldImage = trayStartStop.Image;
-            trayStartStop.Image = Icons.ToBitmap(startStopGlyph, S(16), p.TextSecondary);
-            oldImage?.Dispose();
-        }
-        trayStartStop.Enabled = busyOperation == BusyOperation.None;
-        trayRestart.Enabled = busyOperation == BusyOperation.None && running;
-        trayOpenServer.Enabled = running;
-        trayUpdate.Enabled = busyOperation == BusyOperation.None;
-        trayManagerUpdate.Enabled = busyOperation == BusyOperation.None;
-        trayRepair.Enabled = busyOperation == BusyOperation.None && configuration is ConfigurationState.Configured or ConfigurationState.Pending;
-        traySettings.Enabled = busyOperation == BusyOperation.None;
-        trayExit.Enabled = busyOperation == BusyOperation.None;
-
-        var headerStatus = state.Title + (config?.Port is int port ? $" · 端口 {port}" : "");
-        var headerSubtext = config is null ? $"管理器 {ManagerVersion.Current}" : $"ST {config.Version} · 管理器 {ManagerVersion.Current}";
-        var headerDot = p.ToneColor(state.Tone);
-        if (headerStatus != trayHeader.Status || headerSubtext != trayHeader.Subtext || headerDot != trayHeader.DotColor)
-        {
-            trayHeader.Status = headerStatus;
-            trayHeader.Subtext = headerSubtext;
-            trayHeader.DotColor = headerDot;
-            trayHeader.Invalidate();
-        }
-        // Every assignment here re-sends NIM_MODIFY to the shell, so skip identical values;
-        // that keeps the notification area from repainting on unrelated state updates.
-        var trayText = "SillyTavern：" + server.Detail;
+        var ttsHint = tts.State == TtsState.Ready ? $" · TTS 就绪(:{tts.ActivePort})" : "";
+        var trayText = $"SillyTavern {state.Title}" + (config?.Port is int port ? $"(:{port})" : "") + ttsHint;
         if (trayText.Length > 63) trayText = trayText[..63];
         if (trayText != lastTrayText) { tray.Text = trayText; lastTrayText = trayText; }
-        SetTrayIcon(TrayStatus.ColorFor(state.Tone));
+        SetTrayIcon(TrayStatus.ColorFor(state.Tone), tts.State == TtsState.Ready);
         pauseButton.Glyph = pausedScroll ? Icons.Play : Icons.Pause;
         UpdateCompactMode();
         PositionBackToBottom();
+        SyncTrayFlyout();
     }
 
     private void RebuildStatusActions(AppViewState state, Palette p)
     {
-        // Rebuilding disposes and recreates every button on each UpdateDisplay; skip when the
-        // action set and its tone are unchanged (records compare by value).
         if (lastActionTone == state.Tone && lastActionSet is not null && lastActionSet.SequenceEqual(state.Actions)) return;
         lastActionTone = state.Tone;
         lastActionSet = state.Actions;
@@ -227,21 +205,94 @@ internal sealed partial class MainForm
         statusActions.Controls.Clear();
         foreach (var action in state.Actions)
         {
+            if (action.Kind == ViewActionKind.OpenServer && !action.Enabled) continue;
             var button = new ThemedButton
             {
                 Text = action.Label,
                 IconGlyph = action.Icon,
                 Variant = ButtonVariant.Quiet,
                 PreferredHeight = 28,
+                Font = Typography.Caption,
                 DangerHover = action.Danger,
                 Enabled = action.Enabled,
-                Backdrop = p.ToneSurface(state.Tone),
-                Margin = new Padding(0, 0, S(2), 0)
+                Margin = new Padding(S(2), 0, 0, 0)
             };
             button.Click += async (_, _) => await HandleActionAsync(action.Kind);
             button.AccessibleName = action.Label;
             statusActions.Controls.Add(button);
         }
+    }
+
+    private void SyncTrayFlyout()
+    {
+        if (trayFlyout is null || trayFlyout.IsDisposed) return;
+        var config = server.Config;
+        var configuration = CurrentConfiguration();
+        var stRunning = server.HasOwnedProcess || server.State == ServerState.Running;
+        var stBusy = busyOperation != BusyOperation.None || server.State is ServerState.Starting or ServerState.Stopping;
+        var stPrimary = configuration == ConfigurationState.Unconfigured
+            ? "去配置"
+            : configuration == ConfigurationState.Error
+                ? "重新读取"
+                : server.State == ServerState.Occupied
+                    ? "重新检测"
+                    : server.State == ServerState.Failed
+                        ? "启动服务"
+                        : stRunning ? "打开网页" : "启动";
+        var addrDisplay = addressItems.Count > 0 && selectedAddress < addressItems.Count
+            ? addressItems[selectedAddress].Url.Replace("http://", "").Replace("https://", "").TrimEnd('/')
+            : config?.LocalUrl.Replace("http://", "").Replace("https://", "").TrimEnd('/') ?? "127.0.0.1:8000";
+
+        var ttsTone = tts.State switch
+        {
+            TtsState.Ready => StatusTone.Running,
+            TtsState.Starting or TtsState.Loading or TtsState.Stopping => StatusTone.Busy,
+            TtsState.Failed or TtsState.Occupied => StatusTone.Error,
+            _ => StatusTone.Stopped
+        };
+        var ttsConfigured = TtsController.ValidateConfiguration(settings) is null;
+        var ttsLabel = tts.State switch
+        {
+            TtsState.Ready => "已就绪",
+            TtsState.Loading => "加载中",
+            TtsState.Starting => "启动中",
+            TtsState.Stopping => "停止中",
+            TtsState.Occupied => "端口占用",
+            TtsState.Failed => "异常",
+            _ => ttsConfigured ? "已停止" : "未配置"
+        };
+        var ttsSub = tts.State == TtsState.Ready && tts.Health is { } h
+            ? $"{h.Device} · {(h.Fp16 ? "FP16" : "FP32")} · {h.VoicesCount} 音色"
+            : tts.State == TtsState.Stopped
+                ? (ttsConfigured ? "已停止 · 显存已释放" : "尚未配置目录或 Python")
+                : tts.Detail;
+
+        var pending = ReadPendingUpdate();
+        var pendingVer = pending is { Failed: false } ? pending.Version : null;
+        var canMaintain = busyOperation == BusyOperation.None && CurrentConfiguration() is ConfigurationState.Configured or ConfigurationState.Pending;
+        var canCheckManagerUpdate = busyOperation != BusyOperation.Exiting && !reallyClosing;
+        var ttsCanToggle = !ttsBusy && tts.State != TtsState.Stopping && !reallyClosing;
+
+        trayFlyout.UpdateState(new TrayFlyoutSnapshot(
+            StTone: lastMainTone,
+            StStatusLabel: lastMainTitle,
+            StPortText: config is not null ? $":{config.Port}" : "",
+            StSubtext: stRunning && runningSinceUtc is { } since ? $"ST {config?.Version} · 已运行 {FormatDuration(DateTime.UtcNow - since)}" : lastMainMeta,
+            StRunning: stRunning,
+            StBusy: stBusy,
+            StPrimaryLabel: stPrimary,
+            StAddressDisplay: addrDisplay,
+            TtsTone: ttsTone,
+            TtsStatusLabel: ttsLabel,
+            TtsSubtext: ttsSub,
+            TtsReady: tts.State == TtsState.Ready,
+            TtsHasProcess: tts.HasOwnedProcess,
+            TtsConfigured: ttsConfigured,
+            TtsCanToggle: ttsCanToggle,
+            TtsEndpointDisplay: tts.EndpointUrl.Replace("http://", "").Replace("https://", ""),
+            CanMaintain: canMaintain,
+            CanCheckManagerUpdate: canCheckManagerUpdate,
+            PendingManagerVersion: pendingVer));
     }
 
     private void UpdateBusyElapsed()

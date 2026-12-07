@@ -12,14 +12,11 @@ internal sealed class AppSettings
     public bool AutoUpdateManager { get; set; } = true;
     public bool AutoRestartServer { get; set; } = true;
 
-    /// <summary>0 = follow the system, 1 = always light, 2 = always dark.</summary>
-    public int Appearance { get; set; }
-
     // Local IndexTTS-2 sidecar settings (decoupled from SillyTavern; off on launch by default).
     public string TtsProjectDirectory { get; set; } = FindDefaultTtsProjectDirectory();
     public string TtsPythonPath { get; set; } = "";
     public string TtsVoicesDirectory { get; set; } = DefaultTtsVoicesDirectory;
-    public int TtsPort { get; set; } = 8090;
+    public int TtsPort { get; set; } = 10080;
     public bool TtsAllowLan { get; set; } = true;
     public string TtsApiKey { get; set; } = "";
     public bool TtsUseFp16 { get; set; } = true;
@@ -94,7 +91,6 @@ internal sealed class AppSettings
         OpenBrowserOnAutostart = OpenBrowserOnAutostart,
         AutoUpdateManager = AutoUpdateManager,
         AutoRestartServer = AutoRestartServer,
-        Appearance = Appearance,
         TtsProjectDirectory = TtsProjectDirectory,
         TtsPythonPath = TtsPythonPath,
         TtsVoicesDirectory = TtsVoicesDirectory,

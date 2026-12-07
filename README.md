@@ -31,27 +31,30 @@ SillyTavern 很好用，但每天的开场白通常是：打开文件夹、找�
 
 ## 功能
 
-- **托盘常驻**：双击打开管理窗口；右键菜单直接启动/停止/重启、打开 SillyTavern、检查更新、退出。
-- **状态一眼可见**：运行中 / 已停止 / 正在启动 / 端口占用 / 异常退出 / 未配置，各有明确文案和主操作。
-- **一键打开与复制**：自动列出本机和局域网访问地址，复制即可分享。
+- **托盘常驻**：单击或右键托盘弹出 v3 快捷面板，双击直接恢复管理窗口；面板内可启动/停止/重启、打开 SillyTavern、复制地址、检查更新、修复依赖与退出。
+- **状态一眼可见**：运行中 / 已停止 / 正在启动 / 端口占用 / 异常退出 / 未配置，各有明确文案和主操作；托盘图标右下角显示主服务状态色，TTS 就绪时右上角亮起青色微点。
+- **双视图工作台**：`概览` 页集中服务卡片、维护与迷你日志；`日志` 页提供全高排查工作台，支持 5 来源筛选、关键词高亮、上下跳转、滚动暂停与完整时间戳复制。
+- **一键打开与复制**：自动列出本机和局域网访问地址，复制即可分享；TTS 就绪后可直接复制局域网接口地址并打开 Swagger 文档。
 - **更新与维护**：检查 ST 更新、执行官方 Git/npm 更新、依赖修复；更新前预检，失败保留日志，不强制重置。
-- **日志面板**：来源筛选、搜索、向上滚动自动暂停、回到底部、复制、打开日志目录。
 - **看门狗**：通过官方 heartbeat 检测卡死；服务崩溃或心跳超时自动重启（最多 3 次 / 10 分钟，可在设置中关闭）。心跳看门狗需要 SillyTavern 1.16+；更早版本仍会在进程退出后自动重启。
-- **本地 IndexTTS-2 语音服务（可选）**：与 SillyTavern 完全解耦的独立副服务，内置 FastAPI 桥接（兼容 OpenAI `/v1/audio/speech` 与情绪扩展），支持默认 FP16、单卡串行推理锁、按需启停释放显存、局域网地址一键复制，供手机端 PocketTavern 等客户端接入。详见 [IndexTTS-2 配置指南](tts_bridge/README.md)。
+- **本地 IndexTTS-2 语音服务（可选）**：与 SillyTavern 完全解耦的独立副服务，内置 FastAPI 桥接（兼容 OpenAI `/v1/audio/speech` 与情绪扩展），支持默认 FP16、单卡串行推理锁、按需启停释放显存、局域网地址一键复制，供手机端 PocketTavern 等客户端接入，默认端口 `10080`。详见 [IndexTTS-2 配置指南](tts_bridge/README.md)。
 - **登录自启**：可选登录 Windows 后启动管理器，以及随后启动 ST / 打开浏览器。
 - **管理器自更新**：从本仓库正式 Release 检查、下载并校验 SHA-256，退出后安装。
-- **原生质感**：Windows 11 圆角、Fluent 图标、浅色/深色主题、125%–200% DPI。
+- **原生质感**：Windows 11 圆角、Fluent 图标、固定深色主题、125%–200% DPI；设置中心采用侧边导航与卡片分组。
 
 ## 界面
 
 <p align="center">
-  <img src="assets/screenshots/main-dark.png" width="49%" alt="深色主界面">
-  <img src="assets/screenshots/main-light.png" width="49%" alt="浅色主界面">
+  <img src="assets/screenshots/main-dark.png" width="760" alt="主界面（概览）">
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/tray-menu.png" width="36%" alt="托盘菜单">
-  <img src="assets/screenshots/settings.png" width="50%" alt="设置">
+  <img src="assets/screenshots/main-logs.png" width="760" alt="日志工作台">
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/tray-flyout.png" width="36%" alt="托盘快捷面板">
+  <img src="assets/screenshots/settings.png" width="50%" alt="设置中心">
 </p>
 
 ## 快速开始

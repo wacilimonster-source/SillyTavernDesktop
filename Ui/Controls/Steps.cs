@@ -17,7 +17,6 @@ internal sealed class StepProgress : FlowLayoutPanel
         Height = 26;
         Margin = Padding.Empty;
         BackColor = Color.Transparent;
-        Theme.Bind(this);
     }
 
     public void SetSteps(IReadOnlyList<StepState> steps)
@@ -59,7 +58,6 @@ internal sealed class StepChip : Control
         UpdateAccessibleName();
         AutoSize = true;
         Margin = new Padding(0, 0, 6, 0);
-        Theme.Bind(this);
     }
 
     private void UpdateAccessibleName() =>
@@ -76,7 +74,7 @@ internal sealed class StepChip : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.Clear(Theme.Current.Background);
+        e.Graphics.Clear(Draw.ResolveBackdrop(this));
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         var p = Theme.Current;
         var bounds = new Rectangle(0, 0, Width - 1, Height - 1);

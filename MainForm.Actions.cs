@@ -93,7 +93,7 @@ internal sealed partial class MainForm
             case ViewActionKind.Restart: await RestartAsync(); break;
             case ViewActionKind.OpenServer: OpenServer(); break;
             case ViewActionKind.OpenSettings: ShowSettings(); break;
-            case ViewActionKind.ViewLog: RestoreWindow(); ResumeScroll(); break;
+            case ViewActionKind.ViewLog: RestoreWindow(); SwitchView(1); ResumeScroll(); break;
             case ViewActionKind.CopyDiagnostics: CopyDiagnostics(); break;
         }
     }
@@ -189,10 +189,16 @@ internal sealed partial class MainForm
 
     private sealed record AddressItem(string Name, string Url);
 
+    private bool TryCopyAddress()
+    {
+        if (!addressPicker.Enabled || addressItems.Count == 0 || selectedAddress >= addressItems.Count) return false;
+        try { Clipboard.SetText(addressItems[selectedAddress].Url); return true; }
+        catch (ExternalException) { return false; }
+    }
+
     private async void CopyAddress()
     {
-        if (!addressPicker.Enabled || addressItems.Count == 0 || selectedAddress >= addressItems.Count) return;
-        try { Clipboard.SetText(addressItems[selectedAddress].Url); } catch (ExternalException) { return; }
+        if (!TryCopyAddress()) return;
         var original = copyAddressButton.IconGlyph;
         copyAddressButton.IconGlyph = Icons.Check;
         copyAddressButton.IconColorOverride = Theme.Current.SuccessText;
@@ -222,7 +228,7 @@ internal sealed partial class MainForm
         await FlashCheck(copyLogButton);
     }
 
-    private async void CopyDiagnostics()
+    private bool TryCopyDiagnostics(bool showToast)
     {
         var config = server.Config;
         var state = server.State;
@@ -244,8 +250,18 @@ internal sealed partial class MainForm
             settings.AutoRestartServer, watchdogRestartCount,
             lastWatchdogRestartAt?.ToString("HH:mm"), lastMaintenance, logLines);
         try { Clipboard.SetText(text); }
-        catch (ExternalException) { ShowToast("复制失败，剪贴板被其他程序占用。", ToastKind.Warning); return; }
-        ShowToast("已复制诊断信息", ToastKind.Success);
+        catch (ExternalException)
+        {
+            if (showToast) ShowToast("复制失败，剪贴板被其他程序占用。", ToastKind.Warning);
+            return false;
+        }
+        if (showToast) ShowToast("已复制诊断信息", ToastKind.Success);
+        return true;
+    }
+
+    private async void CopyDiagnostics()
+    {
+        if (!TryCopyDiagnostics(showToast: true)) return;
         await FlashCheck(copyDiagButton);
     }
 

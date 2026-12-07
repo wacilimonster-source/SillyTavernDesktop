@@ -53,10 +53,7 @@ internal sealed partial class MainForm
         try
         {
             if (managerUpdates is null)
-            {
                 managerUpdates = new ManagerUpdateService(log);
-                managerUpdates.StatusChanged += message => TryUi(() => trayManagerUpdate.Text = message);
-            }
             using var linked = manual ? CancellationTokenSource.CreateLinkedTokenSource(managerUpdateLifetime.Token)
                 : CancellationTokenSource.CreateLinkedTokenSource(managerUpdateLifetime.Token, autoUpdateCheck.Token);
             var result = await managerUpdates.CheckAsync(manual, linked.Token);
@@ -75,7 +72,6 @@ internal sealed partial class MainForm
             log.Write("管理器更新", "检查失败：" + ex.Message);
             if (manual && !IsDisposed) ShowToast("管理器更新检查失败：" + ex.Message, ToastKind.Warning);
         }
-        finally { if (!IsDisposed) trayManagerUpdate.Text = "检查管理器更新"; }
     }
 
     private async Task UpdateAsync()

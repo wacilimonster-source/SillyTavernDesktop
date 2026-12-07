@@ -48,7 +48,7 @@ internal sealed partial class MainForm
         // The timer fires five times a second even while the window sits in the tray, and
         // each idle pass used to re-read the search box and the source combo.
         if (queuedLines.IsEmpty && Volatile.Read(ref omittedLiveLines) == 0) return;
-        var render = !hiddenToTray && !pausedScroll;
+        var render = !hiddenToTray && !pausedScroll && activeViewIndex == 1;
         var omitted = Interlocked.Exchange(ref omittedLiveLines, 0);
         if (omitted > 0)
         {
@@ -58,6 +58,7 @@ internal sealed partial class MainForm
         }
         var appended = false;
         var matchedAppended = false;
+        var sawErrorLine = false;
         var searching = logSearch.Text.Length > 0;
         var budget = render ? Stopwatch.StartNew() : null;
         var limit = render ? 400 : 4000;
@@ -69,6 +70,8 @@ internal sealed partial class MainForm
                    && queuedLines.TryDequeue(out var line))
             {
                 logLines.Add(line);
+                if (activeViewIndex == 0 && (line.Contains("失败", StringComparison.Ordinal) || line.Contains("异常", StringComparison.Ordinal) || line.Contains("占用", StringComparison.Ordinal)))
+                    sawErrorLine = true;
                 if (render && Matches(line))
                 {
                     AppendColored(line);
@@ -77,12 +80,12 @@ internal sealed partial class MainForm
                 }
                 processed++;
             }
-            // Trim once after the drain. Checking per line turned a large backlog into
-            // repeated O(n) list shuffles for every dequeued entry.
             if (logLines.Count > MaxLogLines)
                 logLines.RemoveRange(0, logLines.Count - MaxLogLines);
         }
         finally { if (render) ResumeLogRedraw(); }
+        if (processed > 0) UpdateMiniLogPreview();
+        if (sawErrorLine && activeViewIndex == 0) titleBar.LogUnread = true;
         if (!appended) return;
         // While searching, appended matches must be highlighted and counted; a rebuild is cheap enough.
         if (matchedAppended)
@@ -101,6 +104,16 @@ internal sealed partial class MainForm
         var visible = logLines.Where(Matches).ToArray();
         var truncated = visible.Length > 800;
         if (truncated) visible = visible[^800..];
+        if (logEmptyPanel is not null)
+        {
+            logEmptyPanel.Visible = visible.Length == 0;
+            if (logEmptyPanel.Visible)
+            {
+                clearLogFilterButton.Visible = logSources.SelectedIndex > 0 || logSearch.Text.Length > 0;
+                PositionLogEmpty();
+                logEmptyPanel.BringToFront();
+            }
+        }
         SuspendLogRedraw();
         logView.SuspendLayout();
         try
@@ -126,6 +139,31 @@ internal sealed partial class MainForm
             ResumeLogRedraw();
         }
         UpdateLogCount();
+        UpdateMiniLogPreview();
+    }
+
+    private void UpdateMiniLogPreview()
+    {
+        if (miniLogRows[0] is null || miniLogRows[0].IsDisposed) return;
+        var recent = logLines.TakeLast(3).ToList();
+        for (var i = 0; i < 3; i++)
+        {
+            if (i < recent.Count && TryParseLogLine(recent[i], out _, out var time, out var source, out var message))
+            {
+                miniLogRows[i].Text = $"{time}  {source}  {message}";
+                miniLogRows[i].Tone = source == "TTS" ? LabelTone.Teal : source == "服务" ? LabelTone.Accent : LabelTone.Secondary;
+            }
+            else if (i < recent.Count)
+            {
+                miniLogRows[i].Text = recent[i];
+                miniLogRows[i].Tone = LabelTone.Secondary;
+            }
+            else
+            {
+                miniLogRows[i].Text = i == 0 ? "暂无日志，服务启动后将实时显示在这里" : "";
+                miniLogRows[i].Tone = LabelTone.Tertiary;
+            }
+        }
     }
 
     private static string DateSeparatorText(DateTime stamp) =>
@@ -164,7 +202,7 @@ internal sealed partial class MainForm
         logView.SelectionColor = source switch
         {
             "服务" => p.Accent,
-            "TTS" => p.SuccessText,
+            "TTS" => p.Teal,
             "维护" => p.Purple,
             _ => p.TextSecondary
         };
@@ -187,7 +225,7 @@ internal sealed partial class MainForm
         AppendRtfColor(rtf, p.Purple);
         AppendRtfColor(rtf, p.TextSecondary);
         AppendRtfColor(rtf, p.TextPrimary);
-        AppendRtfColor(rtf, p.SuccessText);
+        AppendRtfColor(rtf, p.Teal);
         rtf.Append(@"}\viewkind4\uc1\pard\f0\fs").Append(fontSize.ToString(CultureInfo.InvariantCulture)).Append(' ');
         foreach (var line in lines)
         {
@@ -299,6 +337,14 @@ internal sealed partial class MainForm
         backToBottom.Location = new Point(
             Math.Max(S(8), logSurface.ClientSize.Width - backToBottom.Width - S(12)),
             Math.Max(S(8), logSurface.ClientSize.Height - backToBottom.Height - S(12)));
+    }
+
+    private void PositionLogEmpty()
+    {
+        if (logSurface is null || logEmptyPanel is null) return;
+        logEmptyPanel.Location = new Point(
+            Math.Max(0, (logSurface.ClientSize.Width - logEmptyPanel.Width) / 2),
+            Math.Max(0, (logSurface.ClientSize.Height - logEmptyPanel.Height) / 2));
     }
 
     private void OpenSearchPopup()

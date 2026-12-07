@@ -1,45 +1,4 @@
-using System.Drawing.Drawing2D;
-
 namespace SillyTavernTray.Ui;
-
-internal sealed class TrayHeaderPanel : Control
-{
-    public string Status { get; set; } = "运行中 · 端口 8000";
-    public string Subtext { get; set; } = "";
-    public Color DotColor { get; set; } = Color.Gray;
-
-    public TrayHeaderPanel()
-    {
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
-                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-        Width = 248;
-        Height = 46;
-        // Match the host's own erase colour to the painted surface; otherwise WM_ERASEBKGND
-        // can flash the inherited control grey through before OnPaint runs.
-        BackColor = Theme.Current.Surface;
-        AccessibleRole = AccessibleRole.StaticText;
-        AccessibleName = "SillyTavern 状态";
-        Theme.Bind(this);
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        var p = Theme.Current;
-        using (var brush = new SolidBrush(p.Surface)) e.Graphics.FillRectangle(brush, ClientRectangle);
-        var dot = Draw.Scale(this, 8);
-        var dx = Draw.Scale(this, 14);
-        var dy = Draw.Scale(this, 16);
-        using (var brush = new SolidBrush(DotColor)) e.Graphics.FillEllipse(brush, dx, dy, dot, dot);
-        var textX = dx + dot + Draw.Scale(this, 8);
-        TextRenderer.DrawText(e.Graphics, Status, Typography.ButtonBold,
-            new Rectangle(textX, Draw.Scale(this, 7), Width - textX - 8, Draw.Scale(this, 20)), p.TextPrimary,
-            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
-        TextRenderer.DrawText(e.Graphics, Subtext, Typography.Caption,
-            new Rectangle(textX, Draw.Scale(this, 25), Width - textX - 8, Draw.Scale(this, 16)), p.TextTertiary,
-            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
-    }
-}
 
 internal static class TrayMenuTags
 {

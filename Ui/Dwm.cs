@@ -14,7 +14,7 @@ internal static class Dwm
         {
             var preference = 2; // DWMWCP_ROUND
             DwmSetWindowAttribute(handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref preference, sizeof(int));
-            var dark = Theme.IsDark ? 1 : 0;
+            var dark = 1;
             DwmSetWindowAttribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
         }
         catch { }

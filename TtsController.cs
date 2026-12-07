@@ -40,7 +40,7 @@ internal sealed class TtsController
     private TtsState state = TtsState.Stopped;
     private string detail = "未运行";
     private TtsHealthSnapshot? lastHealth;
-    private int activePort = 8090;
+    private int activePort = 10080;
     private bool activeAllowLan = true;
     private int? lastExitCode;
 
