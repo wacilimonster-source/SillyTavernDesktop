@@ -189,8 +189,8 @@ internal sealed class StatusPill : Control{
     {
         var measured = TextRenderer.MeasureText(pillText, Font, new Size(2000, 100), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
         var dot = Draw.Scale(this, 7);
-        var w = Draw.Scale(this, 10) + dot + Draw.Scale(this, 6) + measured.Width + Draw.Scale(this, 10);
-        var h = Draw.Scale(this, 22);
+        var w = Draw.Scale(this, 9) + dot + Draw.Scale(this, 6) + measured.Width + Draw.Scale(this, 9);
+        var h = Draw.Scale(this, 20);
         Size = new Size(w, h);
     }
 
@@ -292,7 +292,7 @@ internal sealed class BrandBadge : Control
             e.Graphics.FillRectangle(brush, bounds);
             e.Graphics.Clip = oldClip;
         }
-        TextRenderer.DrawText(e.Graphics, "ST", Typography.PageTitle, bounds, Color.White,
+        TextRenderer.DrawText(e.Graphics, "ST", Typography.CaptionBold, bounds, Color.White,
             TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter |
             TextFormatFlags.VerticalCenter);
     }

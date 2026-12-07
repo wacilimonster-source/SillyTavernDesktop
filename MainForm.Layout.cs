@@ -57,7 +57,7 @@ internal sealed partial class MainForm
     private RoundedPanel miniLogCard = null!;
     private Panel miniLogHeader = null!;
     private Panel miniLogBody = null!;
-    private readonly ThemedLabel[] miniLogRows = new ThemedLabel[3];
+    private readonly LogPreviewRow[] miniLogRows = new LogPreviewRow[3];
 
     private readonly Panel logSection;
     private ThemedLabel logCount = null!;
@@ -95,7 +95,7 @@ internal sealed partial class MainForm
             FillColor = Theme.Current.Surface,
             BorderColor = Theme.Current.Border,
             Padding = new Padding(1),
-            Margin = new Padding(0, 0, 0, S(10))
+            Margin = new Padding(0, 0, 0, S(12))
         };
 
         var shell = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent, Margin = Fill };
@@ -126,7 +126,7 @@ internal sealed partial class MainForm
             AutoSize = false,
             Dock = DockStyle.Fill,
             Tone = LabelTone.Secondary,
-            Font = Typography.Caption,
+            Font = Typography.Meta,
             TextAlign = ContentAlignment.MiddleLeft,
             AutoEllipsis = true,
             Margin = Fill
@@ -202,7 +202,7 @@ internal sealed partial class MainForm
         addrPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         addrPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         addrPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        addressPicker.Dock = DockStyle.Fill;
+        addressPicker.Dock = DockStyle.None;
         addressPicker.Margin = new Padding(0, 0, S(6), 0);
         addressPicker.Click += (_, _) => ShowAddressMenu();
         copyAddressButton = new ThemedButton
@@ -231,6 +231,13 @@ internal sealed partial class MainForm
         var addrHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = Fill };
         addrHost.Controls.Add(addressPicker);
         addrHost.Controls.Add(addressPlaceholder);
+        void LayoutAddressPicker()
+        {
+            var width = Math.Min(addrHost.ClientSize.Width, S(340));
+            addressPicker.SetBounds(0, 0, Math.Max(0, width), addrHost.ClientSize.Height);
+        }
+        addrHost.Resize += (_, _) => LayoutAddressPicker();
+        LayoutAddressPicker();
         addrPanel.Controls.Add(addrHost, 0, 0);
         addrPanel.Controls.Add(copyAddressButton, 1, 0);
 
@@ -259,8 +266,8 @@ internal sealed partial class MainForm
             TopHighlight = true,
             FillColor = Theme.Current.Surface,
             BorderColor = Theme.Current.Border,
-            Padding = new Padding(S(16), S(8), S(14), S(8)),
-            Margin = new Padding(0, 0, 0, S(10))
+            Padding = new Padding(S(16), S(10), S(14), S(10)),
+            Margin = new Padding(0, 0, 0, S(12))
         };
 
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent, Margin = Fill };
@@ -272,7 +279,7 @@ internal sealed partial class MainForm
         info.RowStyles.Add(new RowStyle(SizeType.Absolute, S(20)));
         info.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var title = new ThemedLabel { Text = "更新与维护", Font = Typography.Section, Tone = LabelTone.Primary, Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Margin = Fill };
-        maintenanceSubLabel = new ThemedLabel { Text = "使用官方 Git / npm 命令安全维护", Font = Typography.Caption, Tone = LabelTone.Tertiary, Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Margin = Fill };
+        maintenanceSubLabel = new ThemedLabel { Text = "尚未执行过更新", Font = Typography.Caption, Tone = LabelTone.Tertiary, Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Margin = Fill };
         info.Controls.Add(title, 0, 0);
         info.Controls.Add(maintenanceSubLabel, 0, 1);
 
@@ -306,7 +313,7 @@ internal sealed partial class MainForm
         };
 
         var shell = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent, Margin = Fill };
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, S(30)));
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, S(32)));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         miniLogHeader = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(S(14), 0, S(10), 0), Margin = Fill };
@@ -319,25 +326,22 @@ internal sealed partial class MainForm
 
         miniLogBody = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(S(14), S(6), S(14), S(6)), Cursor = Cursors.Hand, Margin = Fill };
         miniLogBody.Click += (_, _) => SwitchView(1);
-        var rowsGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Color.Transparent, Cursor = Cursors.Hand };
+        var rowsGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, BackColor = Color.Transparent, Cursor = Cursors.Hand };
+        rowsGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         for (var i = 0; i < 3; i++)
         {
-            rowsGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f));
-            var r = new ThemedLabel
+            rowsGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, S(18)));
+            var r = new LogPreviewRow
             {
-                Font = Typography.Mono,
-                Tone = LabelTone.Secondary,
                 Dock = DockStyle.Fill,
-                AutoSize = false,
-                AutoEllipsis = true,
-                TextAlign = ContentAlignment.MiddleLeft,
                 Cursor = Cursors.Hand,
                 Margin = Fill
             };
             r.Click += (_, _) => SwitchView(1);
             miniLogRows[i] = r;
-            rowsGrid.Controls.Add(r, 0, i);
+            rowsGrid.Controls.Add(r, 0, i + 1);
         }
+        rowsGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         miniLogBody.Controls.Add(rowsGrid);
 
         shell.Controls.Add(miniLogHeader, 0, 0);
@@ -348,7 +352,7 @@ internal sealed partial class MainForm
 
     private ThemedButton MaintenanceButton(string text, string glyph, EventHandler handler)
     {
-        var button = new ThemedButton { Text = text, Variant = ButtonVariant.Secondary, IconGlyph = glyph, PreferredHeight = 30, Font = Typography.Caption, Margin = new Padding(0, 0, S(6), 0) };
+        var button = new ThemedButton { Text = text, Variant = ButtonVariant.Secondary, IconGlyph = glyph, PreferredHeight = 28, Font = Typography.Caption, Margin = new Padding(0, 0, S(6), 0) };
         button.Click += handler;
         button.AccessibleName = text;
         return button;
@@ -508,8 +512,10 @@ internal sealed partial class MainForm
             Text = "选择已有的 SillyTavern 目录（需包含 server.js）。管理器不会修改你的现有配置，也不会接管外部进程。",
             Font = Typography.Body,
             Tone = LabelTone.Secondary,
-            AutoSize = false,
-            Dock = DockStyle.Fill,
+            AutoSize = true,
+            MaximumSize = new Size(S(440), 0),
+            Dock = DockStyle.None,
+            Anchor = AnchorStyles.None,
             TextAlign = ContentAlignment.MiddleCenter,
             Margin = Fill
         };

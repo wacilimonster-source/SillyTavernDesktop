@@ -118,10 +118,10 @@ internal sealed class SettingsForm : ThemedForm
         var footerActions = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(0, S(9), S(18), 0) };
         saveButton.Text = "保存";
         saveButton.Variant = ButtonVariant.Accent;
-        saveButton.PreferredHeight = 32;
+        saveButton.PreferredHeight = 34;
         saveButton.Margin = new Padding(S(8), 0, 0, 0);
         saveButton.Click += (_, _) => SaveSettings();
-        var cancel = new ThemedButton { Text = "取消", Variant = ButtonVariant.Quiet, PreferredHeight = 32 };
+        var cancel = new ThemedButton { Text = "取消", Variant = ButtonVariant.Quiet, PreferredHeight = 34 };
         cancel.Click += (_, _) => RequestClose();
         footerActions.Controls.Add(saveButton);
         footerActions.Controls.Add(cancel);

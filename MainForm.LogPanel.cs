@@ -145,23 +145,39 @@ internal sealed partial class MainForm
     private void UpdateMiniLogPreview()
     {
         if (miniLogRows[0] is null || miniLogRows[0].IsDisposed) return;
+        var p = Theme.Current;
         var recent = logLines.TakeLast(3).ToList();
         for (var i = 0; i < 3; i++)
         {
+            var row = miniLogRows[i];
+            row.Placeholder = false;
             if (i < recent.Count && TryParseLogLine(recent[i], out _, out var time, out var source, out var message))
             {
-                miniLogRows[i].Text = $"{time}  {source}  {message}";
-                miniLogRows[i].Tone = source == "TTS" ? LabelTone.Teal : source == "服务" ? LabelTone.Accent : LabelTone.Secondary;
+                row.TimeText = time;
+                row.SourceText = source;
+                row.MessageText = message;
+                row.SourceColor = source switch
+                {
+                    "TTS" => p.Teal,
+                    "服务" => p.Accent,
+                    "维护" => p.Purple,
+                    _ => p.TextSecondary
+                };
             }
             else if (i < recent.Count)
             {
-                miniLogRows[i].Text = recent[i];
-                miniLogRows[i].Tone = LabelTone.Secondary;
+                row.TimeText = "";
+                row.SourceText = "";
+                row.MessageText = recent[i];
+                row.SourceColor = p.TextSecondary;
             }
             else
             {
-                miniLogRows[i].Text = i == 0 ? "暂无日志，服务启动后将实时显示在这里" : "";
-                miniLogRows[i].Tone = LabelTone.Tertiary;
+                row.TimeText = "";
+                row.SourceText = "";
+                row.MessageText = i == 0 ? "暂无日志，服务启动后将实时显示在这里" : "";
+                row.SourceColor = p.TextSecondary;
+                row.Placeholder = true;
             }
         }
     }
@@ -418,9 +434,8 @@ internal sealed partial class MainForm
                 : searchMatchIndex >= 0 ? $"{searchMatchIndex + 1} / {searchMatches.Count}" : $"{searchMatches.Count} 处";
             return;
         }
-        var filtering = logSources.SelectedIndex > 0;
-        logCount.Visible = filtering;
-        if (filtering) logCount.Text = $"{logLines.Count(Matches)} 条";
+        logCount.Visible = true;
+        logCount.Text = $"{logLines.Count(Matches)} 条";
     }
 
     private void SuspendLogRedraw()

@@ -37,6 +37,8 @@ internal sealed partial class MainForm
     private async Task CheckUpdatesAsync() => await RunExclusiveAsync(BusyOperation.CheckingUpdates, async () =>
     {
         var result = await maintenance.CheckUpdatesAsync();
+        if (!IsDisposed)
+            maintenanceSubLabel.Text = $"上次检查：{DateTime.Now:HH:mm} · {result}";
         ShowToast(result, ToastKind.Info);
     });
 

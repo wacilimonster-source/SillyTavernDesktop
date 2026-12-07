@@ -121,7 +121,7 @@ internal sealed class TrayFlyoutForm : ThemedForm
                 try { e.Graphics.DrawIcon(appIcon, new Rectangle(ix, (header.Height - isz) / 2, isz, isz)); }
                 catch { }
             }
-            TextRenderer.DrawText(e.Graphics, "SillyTavern", Typography.CardTitle,
+            TextRenderer.DrawText(e.Graphics, "SillyTavern", Typography.Section,
                 new Rectangle(ix + isz + S(8), 0, S(130), header.Height), Theme.Current.TextPrimary,
                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         };

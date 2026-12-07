@@ -113,16 +113,20 @@ internal static class Typography
     private static readonly string MonoFamilyName = ResolveMonoFamily();
     private static readonly string IconFamilyName = ResolveIconFamily();
 
-    public static readonly Font Status = new(Family, 15f, FontStyle.Bold);
-    public static readonly Font PageTitle = new(Family, 12.5f, FontStyle.Bold);
+    // Point sizes are derived from the v3 prototype's CSS pixel scale (pt = px * 0.75)
+    // so the WinForms rendering keeps the same optical sizes as the design mockups.
+    public static readonly Font Status = new(Family, 12.75f, FontStyle.Bold);
+    public static readonly Font PageTitle = new(Family, 11.25f, FontStyle.Bold);
     public static readonly Font Title = new(Family, 10.5f, FontStyle.Bold);
-    public static readonly Font CardTitle = new(Family, 10.5f, FontStyle.Bold);
-    public static readonly Font Section = new(Family, 9.5f, FontStyle.Bold);
-    public static readonly Font Body = new(Family, 9.5f);
-    public static readonly Font Caption = new(Family, 8.5f);
-    public static readonly Font CaptionBold = new(Family, 8.5f, FontStyle.Bold);
-    public static readonly Font Button = new(Family, 9.5f);
-    public static readonly Font ButtonBold = new(Family, 9.5f, FontStyle.Bold);
+    public static readonly Font CardTitle = new(Family, 10.875f, FontStyle.Bold);
+    public static readonly Font CardSubtitle = new(Family, 10.125f, FontStyle.Bold);
+    public static readonly Font Section = new(Family, 9.75f, FontStyle.Bold);
+    public static readonly Font Body = new(Family, 9.375f);
+    public static readonly Font Meta = new(Family, 9f);
+    public static readonly Font Caption = new(Family, 8.625f);
+    public static readonly Font CaptionBold = new(Family, 8.625f, FontStyle.Bold);
+    public static readonly Font Button = new(Family, 9.375f);
+    public static readonly Font ButtonBold = new(Family, 9.375f, FontStyle.Bold);
     public static readonly Font Mono = new(MonoFamilyName, 9f);
     public static readonly Font MonoBold = new(MonoFamilyName, 9f, FontStyle.Bold);
 

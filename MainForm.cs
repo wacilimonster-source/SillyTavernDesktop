@@ -78,7 +78,7 @@ internal sealed partial class MainForm : ThemedForm
         Controls.Add(root);
         root.Controls.Add(titleBar, 0, 0);
 
-        content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Current.Background, Padding = new Padding(S(18), S(4), S(18), S(12)), Margin = Fill };
+        content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Current.Background, Padding = new Padding(S(18), S(4), S(18), S(14)), Margin = Fill };
         root.Controls.Add(content, 0, 1);
 
         overviewPanel = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Current.Background };
@@ -88,8 +88,8 @@ internal sealed partial class MainForm : ThemedForm
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));         // 0: Manager update banner
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(124)));    // 1: Hero ST card
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(104)));    // 2: TTS secondary card
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(64)));     // 3: Maintenance compact card
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(112)));    // 2: TTS secondary card
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, S(68)));     // 3: Maintenance compact card
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));        // 4: Mini-log preview
         bannerRow = layout.RowStyles[0];
         overviewPanel.Controls.Add(layout);
