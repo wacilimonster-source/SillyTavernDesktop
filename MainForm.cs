@@ -153,8 +153,7 @@ internal sealed partial class MainForm : ThemedForm
         toast.BringToFront();
 
         // v3 True Rounded Tray Flyout
-        trayFlyout = new TrayFlyoutForm(Icon);
-        WireTrayFlyout();
+        CreateTrayFlyout();
         trayClickTimer.Tick += (_, _) =>
         {
             trayClickTimer.Stop();
@@ -237,6 +236,14 @@ internal sealed partial class MainForm : ThemedForm
         });
     }
 
+    private void CreateTrayFlyout()
+    {
+        var previous = trayFlyout;
+        trayFlyout = new TrayFlyoutForm(Icon);
+        WireTrayFlyout();
+        if (previous is { IsDisposed: false }) previous.Dispose();
+    }
+
     private void WireTrayFlyout()
     {
         trayFlyout.OpenMainRequested += RestoreWindow;
@@ -282,8 +289,21 @@ internal sealed partial class MainForm : ThemedForm
             trayFlyout.HideFlyout();
             return;
         }
+        if (trayFlyout.NeedsDpiRebuild)
+        {
+            trayFlyout.HideFlyout();
+            CreateTrayFlyout();
+        }
         SyncTrayFlyout();
         trayFlyout.ShowNearTray();
+        // The target monitor can report a different DPI only after the first Show.
+        if (trayFlyout.NeedsDpiRebuild)
+        {
+            trayFlyout.HideFlyout();
+            CreateTrayFlyout();
+            SyncTrayFlyout();
+            trayFlyout.ShowNearTray();
+        }
     }
 
     private void SwitchView(int index)

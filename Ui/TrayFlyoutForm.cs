@@ -82,6 +82,13 @@ internal sealed class TrayFlyoutForm : ThemedForm
 
     public bool WasJustHidden => DateTime.UtcNow - lastHiddenUtc < TimeSpan.FromMilliseconds(220);
 
+    /// <summary>
+    /// The form is created hidden before Windows has associated it with the tray monitor.
+    /// If the monitor DPI differs from that initial value, its manual layout is stale;
+    /// callers should rebuild the flyout before showing it.
+    /// </summary>
+    public bool NeedsDpiRebuild => ClientSize.Width != S(312);
+
     public TrayFlyoutForm(Icon? icon) : base(resizable: false)
     {
         appIcon = icon;
