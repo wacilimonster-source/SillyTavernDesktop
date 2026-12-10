@@ -339,11 +339,11 @@ internal static class TestProgram
     {
         var running = AppStateFactory.Compute(ServerState.Running, true, BusyOperation.None, ConfigurationState.Configured, "运行中", "meta");
         Assert(running.Tone == StatusTone.Running && running.PrimaryKind == PrimaryActionKind.OpenServer && running.AddressEnabled, "running primary state");
-        Assert(running.Actions.Any(a => a.Kind == ViewActionKind.Stop), "running stop action");
+        Assert(running.Actions.Any(a => a.Kind == ViewActionKind.Stop && a.Label == "停止"), "running stop action");
 
         var stopped = AppStateFactory.Compute(ServerState.Stopped, false, BusyOperation.None, ConfigurationState.Configured, "未运行", "meta");
         Assert(stopped.Tone == StatusTone.Stopped && stopped.PrimaryKind == PrimaryActionKind.Start, "stopped primary state");
-        Assert(stopped.Actions.Count == 1 && !stopped.Actions[0].Enabled, "stopped open action disabled");
+        Assert(stopped.Actions.Count == 1 && stopped.Actions[0].Kind == ViewActionKind.OpenConfig && stopped.Actions[0].Enabled, "stopped open config action");
 
         var steps = new List<StepState> { new("预检", StepStatus.Done), new("停止服务", StepStatus.Active), new("拉取更新", StepStatus.Pending) };
         var busy = AppStateFactory.Compute(ServerState.Starting, false, BusyOperation.Updating, ConfigurationState.Configured, "正在更新", "meta", steps, canCancelStep: false);

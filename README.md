@@ -15,7 +15,7 @@
   <a href="https://github.com/wacilimonster-source/SillyTavernDesktop/actions/workflows/release.yml"><img src="https://github.com/wacilimonster-source/SillyTavernDesktop/actions/workflows/release.yml/badge.svg" alt="Release workflow"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D4" alt="Platform">
   <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET">
-  <img src="https://img.shields.io/badge/UI-light%20%26%20dark-3B5BDB" alt="Theme">
+  <img src="https://img.shields.io/badge/UI-dark%20only-3B5BDB" alt="Theme">
 </p>
 
 ## 它解决什么问题

@@ -101,7 +101,7 @@ internal sealed partial class MainForm
         footLeft.Controls.Add(ttsCopyButton, 1, 0);
 
         var footRight = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Margin = Fill };
-        ttsVoicesButton = new ThemedButton { Text = "音色目录", IconGlyph = Icons.Folder, Variant = ButtonVariant.Quiet, PreferredHeight = 28, Font = Typography.Caption, Margin = Fill, AccessibleName = "打开音色参考目录" };
+        ttsVoicesButton = new ThemedButton { Text = "音色目录", IconGlyph = Icons.Folder, IconColorOverride = Theme.Current.Warning, Variant = ButtonVariant.Quiet, PreferredHeight = 28, Font = Typography.Caption, Margin = Fill, AccessibleName = "打开音色参考目录" };
         ttsVoicesButton.Click += (_, _) => OpenTtsVoicesDirectory();
         ttsDocsButton = new ThemedButton { Text = "接口文档", IconGlyph = Icons.OpenExternal, Variant = ButtonVariant.Quiet, PreferredHeight = 28, Font = Typography.Caption, Visible = false, Margin = new Padding(0, 0, S(4), 0), AccessibleName = "打开 TTS Swagger 接口文档" };
         ttsDocsButton.Click += (_, _) => OpenPath(tts.LocalDocsUrl);
@@ -163,7 +163,9 @@ internal sealed partial class MainForm
         }
         else
         {
-            ttsMetaLabel.Text = $"端口 {settings.TtsPort} · 按需启停释放显存";
+            ttsMetaLabel.Text = configured
+                ? $"端口 {settings.TtsPort} · 按需启停释放显存（打游戏时保持关闭）"
+                : "尚未配置 IndexTTS-2 项目目录或 Python 路径";
         }
 
         var isReady = state == TtsState.Ready;

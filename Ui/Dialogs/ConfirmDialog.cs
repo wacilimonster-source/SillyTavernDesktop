@@ -40,10 +40,11 @@ internal sealed class ConfirmDialog : ThemedForm
         var padX = Draw.Scale(this, 22);
         var bodyWidth = width - padX * 2;
         var titleHeight = TextRenderer.MeasureText(title, Typography.PageTitle).Height;
+        var titleBlock = titleHeight + Draw.Scale(this, 2);
         var bodyHeight = TextRenderer.MeasureText(message, Typography.Body,
             new Size(bodyWidth, 2000), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
         var footerHeight = Draw.Scale(this, 58);
-        var contentHeight = Draw.Scale(this, 20) + titleHeight + Draw.Scale(this, 10) + bodyHeight + Draw.Scale(this, 18);
+        var contentHeight = Draw.Scale(this, 20) + titleBlock + Draw.Scale(this, 10) + bodyHeight + Draw.Scale(this, 24);
         ClientSize = new Size(width, contentHeight + footerHeight + 2);
         BackColor = Theme.Current.Background;
 
@@ -83,7 +84,7 @@ internal sealed class ConfirmDialog : ThemedForm
             Font = Typography.Body,
             Tone = LabelTone.Secondary,
             AutoSize = false,
-            Location = new Point(padX, Draw.Scale(this, 20) + titleHeight + Draw.Scale(this, 10)),
+            Location = new Point(padX, Draw.Scale(this, 20) + titleBlock + Draw.Scale(this, 10)),
             Size = new Size(bodyWidth, bodyHeight + Draw.Scale(this, 2))
         };
         body.Controls.Add(titleLabel);

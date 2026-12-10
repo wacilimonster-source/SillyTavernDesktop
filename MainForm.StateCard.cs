@@ -37,6 +37,16 @@ internal sealed partial class MainForm
         return $"{(int)duration.TotalDays} 天 {(int)duration.Hours} 小时";
     }
 
+    /// <summary>Compact uptime for the tray flyout, matching the prototype's 2h14m form.</summary>
+    private static string FormatCompactDuration(TimeSpan duration)
+    {
+        if (duration < TimeSpan.Zero) duration = TimeSpan.Zero;
+        if (duration < TimeSpan.FromMinutes(1)) return "刚刚";
+        if (duration < TimeSpan.FromHours(1)) return $"{(int)duration.TotalMinutes}m";
+        if (duration < TimeSpan.FromDays(1)) return $"{(int)duration.TotalHours}h{duration.Minutes}m";
+        return $"{(int)duration.TotalDays}d{duration.Hours}h";
+    }
+
     private static string FormatElapsed(TimeSpan elapsed)
     {
         var seconds = Math.Max(0, (int)elapsed.TotalSeconds);
@@ -277,7 +287,7 @@ internal sealed partial class MainForm
             StTone: lastMainTone,
             StStatusLabel: lastMainTitle,
             StPortText: config is not null ? $":{config.Port}" : "",
-            StSubtext: stRunning && runningSinceUtc is { } since ? $"ST {config?.Version} · 已运行 {FormatDuration(DateTime.UtcNow - since)}" : lastMainMeta,
+            StSubtext: stRunning && runningSinceUtc is { } since ? $"ST {config?.Version} · 已运行 {FormatCompactDuration(DateTime.UtcNow - since)}" : lastMainMeta,
             StRunning: stRunning,
             StBusy: stBusy,
             StPrimaryLabel: stPrimary,

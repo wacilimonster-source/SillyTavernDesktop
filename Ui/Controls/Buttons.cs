@@ -188,6 +188,7 @@ internal sealed class ThemedIconButton : Control
 
     public string Glyph { get; set; } = Icons.Settings;
     public int GlyphSize { get; set; } = 16;
+    public Color? GlyphColorOverride { get; set; }
     public bool DangerHover { get; set; }
     public Color? Backdrop { get; set; }
 
@@ -235,7 +236,9 @@ internal sealed class ThemedIconButton : Control
         var fill = hover ? (DangerHover ? p.DangerSoft : Draw.Blend(backdrop, p.TextPrimary, 0.08)) : backdrop;
         if (pressed && hover) fill = Draw.Blend(fill, p.TextPrimary, 0.06);
         Draw.FillRounded(e.Graphics, bounds, radius, fill);
-        var color = !Enabled ? p.TextDisabled : hover && DangerHover ? p.DangerText : hover ? p.TextPrimary : p.TextSecondary;
+        var color = !Enabled ? p.TextDisabled
+            : hover && DangerHover ? p.DangerText
+            : GlyphColorOverride ?? (hover ? p.TextPrimary : p.TextSecondary);
         var iconPx = Draw.Scale(this, GlyphSize);
         Icons.Draw(e.Graphics, Glyph, new Rectangle((Width - iconPx) / 2, (Height - iconPx) / 2, iconPx, iconPx), color, iconPx);
         if (Focused && ShowFocusCues) Draw.FocusRing(e.Graphics, bounds, radius, p.FocusRing);

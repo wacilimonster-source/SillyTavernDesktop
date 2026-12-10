@@ -67,7 +67,7 @@ internal sealed class TrayFlyoutForm : ThemedForm
     private readonly ThemedButton ttsToggleBtn = new() { Variant = ButtonVariant.Secondary, PreferredHeight = 26, Font = Typography.Caption };
     private readonly Panel ttsAddrRow;
     private readonly ThemedButton ttsCopyBtn = new() { Variant = ButtonVariant.Secondary, PreferredHeight = 26, Font = Typography.Mono, IconGlyph = Icons.Copy };
-    private readonly ThemedIconButton ttsVoicesBtn = new() { Glyph = Icons.Folder, GlyphSize = 13, Size = new Size(26, 26), AccessibleName = "打开音色目录" };
+    private readonly ThemedIconButton ttsVoicesBtn = new() { Glyph = Icons.Folder, GlyphSize = 13, GlyphColorOverride = Theme.Current.Warning, Size = new Size(26, 26), AccessibleName = "打开音色目录" };
     private readonly ThemedIconButton ttsRestartBtn = new() { Glyph = Icons.Restart, GlyphSize = 13, Size = new Size(26, 26), AccessibleName = "重启 TTS" };
 
     private readonly ThemedButton tileCheckUpd;
@@ -103,7 +103,7 @@ internal sealed class TrayFlyoutForm : ThemedForm
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Theme.Current.Background, Margin = Padding.Empty };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, S(42)));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, S(44)));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, S(38)));
         Controls.Add(root);
@@ -116,16 +116,13 @@ internal sealed class TrayFlyoutForm : ThemedForm
             e.Graphics.DrawLine(pen, 0, header.Height - 1, header.Width, header.Height - 1);
             var ix = S(14);
             var isz = S(18);
-            if (appIcon is not null)
-            {
-                try { e.Graphics.DrawIcon(appIcon, new Rectangle(ix, (header.Height - isz) / 2, isz, isz)); }
-                catch { }
-            }
+            BrandBadge.Render(e.Graphics, new Rectangle(ix, (header.Height - isz) / 2, isz, isz),
+                S(5), S(9));
             TextRenderer.DrawText(e.Graphics, "SillyTavern", Typography.Section,
                 new Rectangle(ix + isz + S(8), 0, S(130), header.Height), Theme.Current.TextPrimary,
                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         };
-        var headRight = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(0, S(6), S(8), 0) };
+        var headRight = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Padding = new Padding(0, S(6), S(10), 0) };
         var openMainBtn = new ThemedButton { Text = "主窗", IconGlyph = Icons.OpenExternal, Variant = ButtonVariant.Secondary, PreferredHeight = 26, Font = Typography.Caption, Margin = new Padding(S(4), S(1), 0, 0) };
         openMainBtn.Click += (_, _) => { HideFlyout(); OpenMainRequested?.Invoke(); };
         var settingsBtn = new ThemedIconButton { Glyph = Icons.Settings, GlyphSize = 14, Size = new Size(S(28), S(28)), AccessibleName = "设置", Margin = new Padding(0) };
@@ -142,7 +139,7 @@ internal sealed class TrayFlyoutForm : ThemedForm
         var innerW = width - S(22);
 
         // ST Card
-        stCard = new RoundedPanel { Radius = S(10), TopHighlight = true, Location = new Point(S(10), S(10)), Size = new Size(innerW, S(94)) };
+        stCard = new RoundedPanel { Radius = S(10), TopHighlight = true, Location = new Point(S(10), S(10)), Size = new Size(innerW, S(100)) };
         stPill.Location = new Point(S(12), S(10));
         stPortLabel.Location = new Point(S(86), S(13));
         stSubLabel.SetBounds(S(12), S(38), innerW - S(24), S(18));
@@ -169,7 +166,7 @@ internal sealed class TrayFlyoutForm : ThemedForm
         body.Controls.Add(stCard);
 
         // TTS Card
-        ttsCard = new RoundedPanel { Radius = S(10), TopHighlight = true, Location = new Point(S(10), S(112)), Size = new Size(innerW, S(92)) };
+        ttsCard = new RoundedPanel { Radius = S(10), TopHighlight = true, Location = new Point(S(10), S(118)), Size = new Size(innerW, S(96)) };
         var ttsTitle = new ThemedLabel { Text = "IndexTTS-2", Font = Typography.Section, Tone = LabelTone.Primary, Location = new Point(S(12), S(11)) };
         ttsPill.Location = new Point(S(94), S(9));
         ttsSubLabel.SetBounds(S(12), S(38), innerW - S(24), S(18));
@@ -241,10 +238,10 @@ internal sealed class TrayFlyoutForm : ThemedForm
             Text = text,
             IconGlyph = glyph,
             Variant = ButtonVariant.Secondary,
-            PreferredHeight = 30,
+            PreferredHeight = 32,
             Font = Typography.Caption,
             AutoSize = false,
-            Size = new Size(width, S(30))
+            Size = new Size(width, S(32))
         };
         b.Click += click;
         return b;
@@ -275,7 +272,7 @@ internal sealed class TrayFlyoutForm : ThemedForm
         stCopyBtn.Text = s.StAddressDisplay;
         stStopBtn.Enabled = !s.StBusy;
         stRestartBtn.Enabled = !s.StBusy;
-        stCard.Height = s.StRunning ? S(94) : S(60);
+        stCard.Height = s.StRunning ? S(100) : S(60);
 
         ttsCard.AccentBarColor = s.TtsTone == StatusTone.Running ? p.Teal : p.ToneColor(s.TtsTone);
         ttsPill.ApplyTone(s.TtsTone, s.TtsStatusLabel, useTealForRunning: true);
@@ -292,15 +289,15 @@ internal sealed class TrayFlyoutForm : ThemedForm
         ttsAddrRow.Visible = s.TtsReady;
         ttsAddrRow.BackColor = p.Surface;
         ttsCopyBtn.Text = s.TtsEndpointDisplay;
-        ttsCard.Location = new Point(S(10), stCard.Bottom + S(8));
-        ttsCard.Height = s.TtsReady ? S(92) : S(60);
+        ttsCard.Location = new Point(S(10), stCard.Bottom + S(9));
+        ttsCard.Height = s.TtsReady ? S(96) : S(60);
 
-        var gridY = ttsCard.Bottom + S(8);
+        var gridY = ttsCard.Bottom + S(9);
         var tileW = (ClientSize.Width - S(26)) / 2;
-        tileCheckUpd.SetBounds(S(10), gridY, tileW, S(30));
-        tileRepair.SetBounds(S(10) + tileW + S(6), gridY, tileW, S(30));
-        tileDiag.SetBounds(S(10), gridY + S(36), tileW, S(30));
-        tileMgrUpd.SetBounds(S(10) + tileW + S(6), gridY + S(36), tileW, S(30));
+        tileCheckUpd.SetBounds(S(10), gridY, tileW, S(32));
+        tileRepair.SetBounds(S(10) + tileW + S(6), gridY, tileW, S(32));
+        tileDiag.SetBounds(S(10), gridY + S(38), tileW, S(32));
+        tileMgrUpd.SetBounds(S(10) + tileW + S(6), gridY + S(38), tileW, S(32));
         tileCheckUpd.Enabled = s.CanMaintain;
         tileRepair.Enabled = s.CanMaintain;
         tileMgrUpd.Enabled = s.CanCheckManagerUpdate;
@@ -316,8 +313,8 @@ internal sealed class TrayFlyoutForm : ThemedForm
             pendingUpdBtn.Size = pendingUpdBtn.GetPreferredSize(Size.Empty);
         }
 
-        var bodyH = gridY + S(74);
-        var totalH = S(42) + bodyH + S(38) + 2;
+        var bodyH = gridY + S(80);
+        var totalH = S(44) + bodyH + S(38) + 2;
         if (ClientSize.Height != totalH) ClientSize = new Size(S(312), totalH);
         quitBtn.Location = new Point(footer.Width - quitBtn.Width - S(8), (footer.Height - quitBtn.Height) / 2);
         Invalidate(true);

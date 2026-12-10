@@ -100,13 +100,14 @@ internal sealed class TitleBar : Panel
             e.Graphics.DrawLine(pen, 0, Height - 1, Width, Height - 1);
         }
 
-        var iconSize = Draw.Scale(this, 20);
+        var iconSize = Draw.Scale(this, 22);
         var x = Draw.Scale(this, 16);
         if (AppIcon is not null)
         {
-            try { e.Graphics.DrawIcon(AppIcon, new Rectangle(x, (Height - iconSize) / 2, iconSize, iconSize)); }
-            catch { }
-            x += iconSize + Draw.Scale(this, 9);
+            BrandBadge.Render(e.Graphics,
+                new Rectangle(x, (Height - iconSize) / 2, iconSize, iconSize),
+                Draw.Scale(this, 6), Draw.Scale(this, 11));
+            x += iconSize + Draw.Scale(this, 10);
         }
 
         var rightLimit = viewTabs.Visible ? viewTabs.Left - Draw.Scale(this, 10)
@@ -168,7 +169,7 @@ internal sealed class TitleBar : Panel
         }
         if (viewTabs.Visible)
         {
-            var tw = Math.Max(Draw.Scale(this, 118), viewTabs.MeasureWidth() + Draw.Scale(this, 10));
+            var tw = Math.Max(Draw.Scale(this, 104), viewTabs.MeasureWidth() + Draw.Scale(this, 10));
             var th = Draw.Scale(this, 28);
             viewTabs.Size = new Size(tw, th);
             viewTabs.Location = new Point(x - tw, (Height - th) / 2);

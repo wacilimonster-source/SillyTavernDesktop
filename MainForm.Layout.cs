@@ -55,12 +55,12 @@ internal sealed partial class MainForm
     private ThemedButton repairButton = null!;
 
     private RoundedPanel miniLogCard = null!;
-    private Panel miniLogHeader = null!;
+    private TableLayoutPanel miniLogHeader = null!;
     private Panel miniLogBody = null!;
     private readonly LogPreviewRow[] miniLogRows = new LogPreviewRow[3];
 
     private readonly Panel logSection;
-    private ThemedLabel logCount = null!;
+    private PillBadge logCount = null!;
     private readonly SegmentedControl logSources = new();
     private readonly SearchBox logSearch = new();
     private ThemedIconButton pauseButton = null!;
@@ -198,10 +198,15 @@ internal sealed partial class MainForm
         footGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         footGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var addrPanel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent, Margin = Fill };
-        addrPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        addrPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        addrPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var addrFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = Color.Transparent,
+            Margin = Fill,
+            Padding = new Padding(0, S(1), 0, 0)
+        };
         addressPicker.Dock = DockStyle.None;
         addressPicker.Margin = new Padding(0, 0, S(6), 0);
         addressPicker.Click += (_, _) => ShowAddressMenu();
@@ -222,24 +227,28 @@ internal sealed partial class MainForm
             Text = "启动服务后自动生成本机与局域网访问地址",
             Font = Typography.Caption,
             Tone = LabelTone.Tertiary,
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.None,
             AutoSize = false,
+            Size = new Size(S(280), S(28)),
             TextAlign = ContentAlignment.MiddleLeft,
             Visible = false,
             Margin = Fill
         };
-        var addrHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Margin = Fill };
-        addrHost.Controls.Add(addressPicker);
-        addrHost.Controls.Add(addressPlaceholder);
         void LayoutAddressPicker()
         {
-            var width = Math.Min(addrHost.ClientSize.Width, S(340));
-            addressPicker.SetBounds(0, 0, Math.Max(0, width), addrHost.ClientSize.Height);
+            var textWidth = TextRenderer.MeasureText(addressPicker.SelectedText, addressPicker.Font,
+                new Size(4000, 100), TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
+            // Match the prototype: the picker hugs its text (up to 340px) and the copy
+            // button follows immediately, instead of pinning copy to the far right.
+            var chrome = S(10) + S(14) + S(8) + S(10) + S(2);
+            var desired = Math.Min(S(340), Math.Max(S(120), textWidth + chrome));
+            var available = Math.Max(S(120), addrFlow.ClientSize.Width - copyAddressButton.Width - S(14));
+            addressPicker.Size = new Size(Math.Min(desired, available), S(28));
         }
-        addrHost.Resize += (_, _) => LayoutAddressPicker();
+        addressPicker.SelectedTextChanged += (_, _) => LayoutAddressPicker();
+        addrFlow.Resize += (_, _) => LayoutAddressPicker();
+        addrFlow.Controls.AddRange([addressPicker, copyAddressButton, addressPlaceholder]);
         LayoutAddressPicker();
-        addrPanel.Controls.Add(addrHost, 0, 0);
-        addrPanel.Controls.Add(copyAddressButton, 1, 0);
 
         statusActions.AutoSize = true;
         statusActions.FlowDirection = FlowDirection.LeftToRight;
@@ -247,7 +256,7 @@ internal sealed partial class MainForm
         statusActions.BackColor = Color.Transparent;
         statusActions.Margin = Fill;
 
-        footGrid.Controls.Add(addrPanel, 0, 0);
+        footGrid.Controls.Add(addrFlow, 0, 0);
         footGrid.Controls.Add(statusActions, 1, 0);
         statusFooter.Controls.Add(footGrid);
 
@@ -313,16 +322,19 @@ internal sealed partial class MainForm
         };
 
         var shell = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent, Margin = Fill };
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, S(32)));
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, S(40)));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        miniLogHeader = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(S(14), 0, S(10), 0), Margin = Fill };
+        miniLogHeader = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(S(14), 0, S(10), 0), Margin = Fill, ColumnCount = 2, RowCount = 1 };
+        miniLogHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        miniLogHeader.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        miniLogHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         miniLogHeader.Paint += (_, e) => { using var pen = new Pen(Theme.Current.Border); e.Graphics.DrawLine(pen, 0, miniLogHeader.Height - 1, miniLogHeader.Width, miniLogHeader.Height - 1); };
-        var lbl = new ThemedLabel { Text = "最近日志", Font = Typography.CaptionBold, Tone = LabelTone.Secondary, Dock = DockStyle.Left, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(0, S(7), 0, 0) };
-        var expandBtn = new ThemedButton { Text = "展开完整日志 →", Variant = ButtonVariant.Quiet, PreferredHeight = 24, Font = Typography.CaptionBold, Dock = DockStyle.Right };
+        var lbl = new ThemedLabel { Text = "最近日志", Font = Typography.CaptionBold, Tone = LabelTone.Secondary, Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Margin = Fill };
+        var expandBtn = new ThemedButton { Text = "展开完整日志 →", Variant = ButtonVariant.Quiet, PreferredHeight = 24, Font = Typography.CaptionBold, Anchor = AnchorStyles.Right, Margin = Fill, TextColorOverride = Theme.Current.Accent };
         expandBtn.Click += (_, _) => SwitchView(1);
-        miniLogHeader.Controls.Add(lbl);
-        miniLogHeader.Controls.Add(expandBtn);
+        miniLogHeader.Controls.Add(lbl, 0, 0);
+        miniLogHeader.Controls.Add(expandBtn, 1, 0);
 
         miniLogBody = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent, Padding = new Padding(S(14), S(6), S(14), S(6)), Cursor = Cursors.Hand, Margin = Fill };
         miniLogBody.Click += (_, _) => SwitchView(1);
@@ -377,11 +389,11 @@ internal sealed partial class MainForm
         logSources.Width = logSources.MeasureWidth();
         logSources.Margin = new Padding(0, S(3), S(8), 0);
         logSources.SelectedIndexChanged += (_, _) => RebuildLog();
-        logCount = new ThemedLabel { Font = Typography.Caption, Tone = LabelTone.Tertiary, AutoSize = true, Visible = false, Margin = new Padding(0, S(9), 0, 0) };
+        logCount = new PillBadge { Font = Typography.Caption, Visible = false, Margin = new Padding(0, S(8), 0, 0) };
         leftFlow.Controls.AddRange([logSources, logCount]);
 
         var tools = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, BackColor = Color.Transparent, Margin = Fill };
-        openLogButton = LogIcon(Icons.Folder, "打开日志目录", (_, _) => OpenPath(log.DirectoryPath, create: true));
+        openLogButton = LogIcon(Icons.Folder, "打开日志目录", (_, _) => OpenPath(log.DirectoryPath, create: true), Theme.Current.Warning);
         copyLogButton = LogIcon(Icons.Copy, "复制日志（含完整时间戳）", (_, _) => CopyLog());
         copyDiagButton = LogIcon(Icons.History, "复制诊断信息（版本、状态、最近日志）", (_, _) => CopyDiagnostics());
         pauseButton = LogIcon(Icons.Pause, "暂停滚动", (_, _) => TogglePause());
@@ -460,9 +472,9 @@ internal sealed partial class MainForm
         return section;
     }
 
-    private ThemedIconButton LogIcon(string glyph, string tooltip, EventHandler handler)
+    private ThemedIconButton LogIcon(string glyph, string tooltip, EventHandler handler, Color? glyphColor = null)
     {
-        var button = new ThemedIconButton { Glyph = glyph, GlyphSize = 15, Margin = new Padding(0, S(2), S(2), 0), Text = tooltip };
+        var button = new ThemedIconButton { Glyph = glyph, GlyphSize = 15, GlyphColorOverride = glyphColor, Margin = new Padding(0, S(2), S(2), 0), Text = tooltip };
         button.AccessibleName = tooltip;
         button.Click += handler;
         toolTip.SetToolTip(button, tooltip);
@@ -546,13 +558,13 @@ internal sealed partial class MainForm
             Anchor = AnchorStyles.None,
             Margin = Fill
         };
-        var browse = new ThemedButton { Text = "选择 SillyTavern 目录", Variant = ButtonVariant.Accent, IconGlyph = Icons.Folder, PreferredHeight = 34, Margin = new Padding(0, 0, S(8), 0) };
+        var browse = new ThemedButton { Text = "选择 SillyTavern 目录", Variant = ButtonVariant.Accent, IconGlyph = Icons.Folder, IconColorOverride = Theme.Current.Warning, PreferredHeight = 34, Margin = new Padding(0, 0, S(8), 0) };
         browse.Click += async (_, _) => await ChooseInstallDirectoryAsync();
         var openSettings = new ThemedButton { Text = "打开设置", Variant = ButtonVariant.Secondary, IconGlyph = Icons.Settings, PreferredHeight = 34, Margin = new Padding(0, 0, S(8), 0) };
         openSettings.Click += (_, _) => ShowSettings();
         var viewLog = new ThemedButton { Text = "查看日志", Variant = ButtonVariant.Quiet, PreferredHeight = 34, Margin = new Padding(0, 0, S(8), 0) };
         viewLog.Click += (_, _) => SwitchView(1);
-        var learnMore = new ThemedButton { Text = "了解更多", Variant = ButtonVariant.Quiet, PreferredHeight = 34, Margin = Fill };
+        var learnMore = new ThemedButton { Text = "了解管理器能做什么", Variant = ButtonVariant.Quiet, PreferredHeight = 34, Margin = Fill };
         learnMore.Click += (_, _) => OpenReadme();
         actions.Controls.AddRange([browse, openSettings, viewLog, learnMore]);
 

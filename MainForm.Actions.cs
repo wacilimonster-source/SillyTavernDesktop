@@ -94,6 +94,7 @@ internal sealed partial class MainForm
             case ViewActionKind.OpenServer: OpenServer(); break;
             case ViewActionKind.OpenSettings: ShowSettings(); break;
             case ViewActionKind.ViewLog: RestoreWindow(); SwitchView(1); ResumeScroll(); break;
+            case ViewActionKind.OpenConfig: OpenPath(Path.Combine(settings.InstallDirectory, "config.yaml")); break;
             case ViewActionKind.CopyDiagnostics: CopyDiagnostics(); break;
         }
     }

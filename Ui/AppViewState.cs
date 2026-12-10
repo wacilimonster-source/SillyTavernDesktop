@@ -3,7 +3,7 @@ namespace SillyTavernTray.Ui;
 internal enum BusyOperation { None, ReadingConfig, Starting, Stopping, Updating, Repairing, CheckingUpdates, Exiting }
 internal enum ConfigurationState { Unconfigured, Pending, Configured, Error }
 internal enum PrimaryActionKind { None, OpenServer, Start, Retry, ChooseDirectory }
-internal enum ViewActionKind { Stop, Restart, OpenServer, OpenSettings, ViewLog, CopyDiagnostics }
+internal enum ViewActionKind { Stop, Restart, OpenServer, OpenSettings, ViewLog, OpenConfig, CopyDiagnostics }
 internal enum StepStatus { Pending, Active, Done, Failed }
 
 internal sealed record ViewAction(string Label, string Icon, ViewActionKind Kind, bool Danger = false, bool Enabled = true);
@@ -99,13 +99,13 @@ internal static class AppStateFactory
             return new AppViewState(StatusTone.Running, restricted ? "运行中（受限）" : "运行中", metadata,
                 restricted ? detail : null,
                 PrimaryActionKind.OpenServer, "打开 SillyTavern", Icons.OpenExternal, false, "",
-                [new ViewAction("停止服务", Icons.Stop, ViewActionKind.Stop, Danger: true),
+                [new ViewAction("停止", Icons.Stop, ViewActionKind.Stop, Danger: true),
                  new ViewAction("重启", Icons.Restart, ViewActionKind.Restart)], true, false);
         }
 
         return new AppViewState(StatusTone.Stopped, "已停止", metadata, null,
             PrimaryActionKind.Start, "启动服务", Icons.Play, false, "",
-            [new ViewAction("打开 SillyTavern", Icons.OpenExternal, ViewActionKind.OpenServer, Enabled: false)], false, false);
+            [new ViewAction("打开配置", Icons.OpenExternal, ViewActionKind.OpenConfig)], false, false);
     }
 
     public static string BusyTitle(BusyOperation busy) => busy switch

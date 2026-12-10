@@ -104,15 +104,16 @@ public class AppStateFactoryTests
     }
 
     [Fact]
-    public void Stopped_ShowsStartPrimaryAndDisabledOpen()
+    public void Stopped_ShowsStartPrimaryAndOpenConfig()
     {
         var state = Compute(server: ServerState.Stopped, detail: "未运行");
         Assert.Equal(StatusTone.Stopped, state.Tone);
         Assert.Equal("已停止", state.Title);
         Assert.Equal(PrimaryActionKind.Start, state.PrimaryKind);
         var open = Assert.Single(state.Actions);
-        Assert.Equal(ViewActionKind.OpenServer, open.Kind);
-        Assert.False(open.Enabled);
+        Assert.Equal(ViewActionKind.OpenConfig, open.Kind);
+        Assert.Equal("打开配置", open.Label);
+        Assert.True(open.Enabled);
     }
 
     [Fact]

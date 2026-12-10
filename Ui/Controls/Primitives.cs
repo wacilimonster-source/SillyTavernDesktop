@@ -260,7 +260,7 @@ internal sealed class TagChip : Control
     }
 }
 
-/// <summary>Rounded ST brand badge matching the v3 onboarding prototype.</summary>
+/// <summary>Rounded ST brand badge matching the v3 prototype chrome and onboarding mark.</summary>
 internal sealed class BrandBadge : Control
 {
     public BrandBadge()
@@ -274,27 +274,92 @@ internal sealed class BrandBadge : Control
         AccessibleName = "SillyTavern";
     }
 
+    /// <summary>Draws the brand mark at an explicit physical-pixel size for custom-painted chrome.</summary>
+    public static void Render(Graphics graphics, Rectangle bounds, int radius, int fontPixels)
+    {
+        if (bounds.Width <= 0 || bounds.Height <= 0) return;
+        var previousSmoothing = graphics.SmoothingMode;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = Draw.RoundedRect(bounds, radius);
+        using (var brush = new LinearGradientBrush(
+                   new PointF(bounds.Left, bounds.Top), new PointF(bounds.Right, bounds.Bottom),
+                   Color.FromArgb(0xD9, 0x48, 0x3B), Color.FromArgb(0x9E, 0x26, 0x20)))
+        {
+            var oldClip = graphics.Clip;
+            graphics.SetClip(path);
+            graphics.FillRectangle(brush, bounds);
+            graphics.Clip = oldClip;
+        }
+        using var font = new Font(Typography.Family, Math.Max(6, fontPixels), FontStyle.Bold, GraphicsUnit.Pixel);
+        TextRenderer.DrawText(graphics, "ST", font, bounds, Color.White,
+            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter |
+            TextFormatFlags.VerticalCenter);
+        graphics.SmoothingMode = previousSmoothing;
+    }
+
     protected override void OnPaintBackground(PaintEventArgs e) { }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         var backdrop = Draw.ResolveBackdrop(this);
         using (var b = new SolidBrush(backdrop)) e.Graphics.FillRectangle(b, ClientRectangle);
+        var size = Math.Min(Width, Height);
+        var radius = Math.Max(2, (int)Math.Round(size * 0.29));
+        var fontPixels = size >= 40 ? (int)Math.Round(size * 0.42) : (int)Math.Round(size * 0.50);
+        Render(e.Graphics, new Rectangle(0, 0, Width, Height), radius, fontPixels);
+    }
+}
+
+/// <summary>Compact rounded count/status pill used by the log toolbar.</summary>
+internal sealed class PillBadge : Control
+{
+    private int horizontalPadding = 8;
+
+    public Color? FillColor { get; set; }
+    public Color? BorderColor { get; set; }
+    public Color? TextColor { get; set; }
+    public int HorizontalPadding
+    {
+        get => horizontalPadding;
+        set { horizontalPadding = Math.Max(2, value); AdjustSize(); }
+    }
+
+    public PillBadge()
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
+                 ControlStyles.SupportsTransparentBackColor, true);
+        BackColor = Color.Transparent;
+        Font = Typography.Caption;
+        AccessibleRole = AccessibleRole.StaticText;
+        Size = new Size(Draw.Scale(this, 44), Draw.Scale(this, 18));
+    }
+
+    public void AdjustSize()
+    {
+        var text = TextRenderer.MeasureText(Text ?? "", Font, new Size(2000, 100),
+            TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+        Size = new Size(text.Width + Draw.Scale(this, horizontalPadding * 2), Draw.Scale(this, 18));
+        Invalidate();
+    }
+
+    protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); AdjustSize(); }
+    protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); AdjustSize(); }
+    protected override void OnPaintBackground(PaintEventArgs e) { }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var backdrop = Draw.ResolveBackdrop(this);
+        using (var board = new SolidBrush(backdrop)) e.Graphics.FillRectangle(board, ClientRectangle);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var p = Theme.Current;
         var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
-        using var path = Draw.RoundedRect(bounds, Draw.Scale(this, 14));
-        using (var brush = new LinearGradientBrush(
-                   new PointF(bounds.Left, bounds.Top), new PointF(bounds.Right, bounds.Bottom),
-                   Color.FromArgb(0xD9, 0x48, 0x3B), Color.FromArgb(0x9E, 0x26, 0x20)))
-        {
-            var oldClip = e.Graphics.Clip;
-            e.Graphics.SetClip(path);
-            e.Graphics.FillRectangle(brush, bounds);
-            e.Graphics.Clip = oldClip;
-        }
-        TextRenderer.DrawText(e.Graphics, "ST", Typography.CaptionBold, bounds, Color.White,
-            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter |
-            TextFormatFlags.VerticalCenter);
+        Draw.FillRounded(e.Graphics, bounds, Height / 2, FillColor ?? p.Surface);
+        if (BorderColor is { } border && border != Color.Transparent)
+            Draw.StrokeRounded(e.Graphics, bounds, Height / 2, border);
+        TextRenderer.DrawText(e.Graphics, Text ?? "", Font, bounds, TextColor ?? p.TextTertiary,
+            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine |
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 }
 

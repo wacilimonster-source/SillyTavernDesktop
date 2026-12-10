@@ -421,8 +421,20 @@ internal sealed class SearchBox : RoundedPanel
 internal sealed class AddressPicker : Control
 {
     private bool hover, pressed;
+    private string selectedText = "";
 
-    public string SelectedText { get; set; } = "";
+    public string SelectedText
+    {
+        get => selectedText;
+        set
+        {
+            if (selectedText == value) return;
+            selectedText = value;
+            SelectedTextChanged?.Invoke(this, EventArgs.Empty);
+            Invalidate();
+        }
+    }
+    public event EventHandler? SelectedTextChanged;
     public Color? Backdrop { get; set; }
 
     public AddressPicker()

@@ -207,7 +207,7 @@ internal sealed class SettingsForm : ThemedForm
         directory.InnerBox.AccessibleName = "SillyTavern 安装目录";
         directory.TextChanged += (_, _) => { ValidateLive(); UpdateDirtyState(); };
 
-        var browse = new ThemedButton { Text = "浏览…", IconGlyph = Icons.Folder, Variant = ButtonVariant.Secondary, PreferredHeight = 34, AutoSize = false, Location = new Point(S(14) + innerW - S(78), S(38)), Size = new Size(S(78), S(34)) };
+        var browse = new ThemedButton { Text = "浏览…", IconGlyph = Icons.Folder, IconColorOverride = Theme.Current.Warning, Variant = ButtonVariant.Secondary, PreferredHeight = 34, AutoSize = false, Location = new Point(S(14) + innerW - S(78), S(38)), Size = new Size(S(78), S(34)) };
         browse.Click += (_, _) => BrowseFolder(browse, directory, "选择包含 server.js 的 SillyTavern 目录");
 
         var hint = new ThemedLabel { Text = "目录中需包含 server.js；更换目录前需先停止服务。", Tone = LabelTone.Tertiary, Font = Typography.Caption, Location = new Point(S(14), S(78)) };
@@ -274,7 +274,7 @@ internal sealed class SettingsForm : ThemedForm
         ttsProjectDir.SetBounds(S(14), py, innerW - S(84), S(32));
         ttsProjectDir.Text = settings.TtsProjectDirectory;
         ttsProjectDir.TextChanged += (_, _) => { ValidateLive(); UpdateDirtyState(); };
-        var brProj = new ThemedButton { Text = "浏览…", IconGlyph = Icons.Folder, Variant = ButtonVariant.Secondary, PreferredHeight = 32, AutoSize = false, Location = new Point(S(14) + innerW - S(76), py), Size = new Size(S(76), S(32)) };
+        var brProj = new ThemedButton { Text = "浏览…", IconGlyph = Icons.Folder, IconColorOverride = Theme.Current.Warning, Variant = ButtonVariant.Secondary, PreferredHeight = 32, AutoSize = false, Location = new Point(S(14) + innerW - S(76), py), Size = new Size(S(76), S(32)) };
         brProj.Click += (_, _) => BrowseFolder(brProj, ttsProjectDir, "选择 IndexTTS-2 项目目录");
         pathCard.Controls.AddRange([ttsProjectDir, brProj]);
         py += S(44);
@@ -290,7 +290,7 @@ internal sealed class SettingsForm : ThemedForm
         ttsPythonPath.SetBounds(S(14), py, innerW - S(84), S(32));
         ttsPythonPath.Text = settings.TtsPythonPath;
         ttsPythonPath.TextChanged += (_, _) => { ValidateLive(); UpdateDirtyState(); };
-        var brPy = new ThemedButton { Text = "浏览…", IconGlyph = Icons.Folder, Variant = ButtonVariant.Secondary, PreferredHeight = 32, AutoSize = false, Location = new Point(S(14) + innerW - S(76), py), Size = new Size(S(76), S(32)) };
+        var brPy = new ThemedButton { Text = "浏览…", IconGlyph = Icons.Folder, IconColorOverride = Theme.Current.Warning, Variant = ButtonVariant.Secondary, PreferredHeight = 32, AutoSize = false, Location = new Point(S(14) + innerW - S(76), py), Size = new Size(S(76), S(32)) };
         brPy.Click += (_, _) => BrowsePython(brPy);
         pathCard.Controls.AddRange([ttsPythonPath, brPy]);
         py += S(44);
@@ -498,7 +498,7 @@ internal sealed class SettingsForm : ThemedForm
             !string.Equals(stDir.TrimEnd(Path.DirectorySeparatorChar), settings.InstallDirectory.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
 
         directory.HasError = !stOk || runningConflict;
-        stValidBadge.Text = runningConflict ? "⚠ 需先停止服务" : stOk ? "✓ 有效目录" : "✗ 缺 server.js";
+        stValidBadge.Text = runningConflict ? "⚠ 需先停止服务" : stOk ? "✓ 已检测到 server.js" : "✗ 缺 server.js";
         stValidBadge.Tone = runningConflict ? LabelTone.Warning : stOk ? LabelTone.Success : LabelTone.Danger;
         stErrorLabel.Visible = !stOk || runningConflict;
         stErrorLabel.Text = runningConflict ? "请先停止当前服务，再更换安装目录。" : "该目录中没有 server.js，请选择已有的 SillyTavern 目录。";
