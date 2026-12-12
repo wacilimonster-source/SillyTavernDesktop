@@ -19,6 +19,8 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -65,6 +67,7 @@ class BridgeConfig:
     accel: bool = True
     torch_compile: bool = False
     warmup: bool = True
+    low_vram: bool = True
     api_key: str = ""
     host: str = "0.0.0.0"
     port: int = 10080
@@ -167,6 +170,139 @@ def _try_clear_cuda_cache() -> None:
         pass
 
 
+def _cuda_vram_summary() -> str:
+    try:
+        import torch  # type: ignore
+
+        if not torch.cuda.is_available():
+            return ""
+        alloc_gb = torch.cuda.memory_allocated() / (1024 ** 3)
+        resv_gb = torch.cuda.memory_reserved() / (1024 ** 3)
+        total_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+        return f"VRAM {alloc_gb:.2f}GB alloc / {resv_gb:.2f}GB resv / {total_gb:.1f}GB total"
+    except Exception:
+        return ""
+
+
+def _detach_accelerate_hooks(model: Any) -> None:
+    """Remove HuggingFace accelerate device_map hooks so .to('cpu') / .to('cuda') works cleanly."""
+    try:
+        from accelerate.hooks import remove_hook_from_module  # type: ignore
+
+        remove_hook_from_module(model, recurse=True)
+    except Exception:
+        pass
+    if hasattr(model, "hf_device_map"):
+        try:
+            delattr(model, "hf_device_map")
+        except Exception:
+            pass
+
+
+def optimize_engine_vram(engine: Any, device: str) -> dict[str, bool]:
+    """Reduce resident VRAM on consumer GPUs (e.g. 8-12GB) without affecting audio quality.
+
+    - Offloads `semantic_model` (w2v-bert-2.0, ~2.2GB FP32) to CPU; it is only invoked when
+      switching reference voices (cached per voice afterwards).
+    - Adds an in-memory LRU cache to `qwen_emo.inference` and offloads `qwen_emo.model`
+      (~1.1GB FP16) to CPU between cache misses.
+    """
+    applied = {"semantic_offload": False, "qwen_emo_cache": False, "qwen_emo_offload": False}
+    if device != "cuda":
+        return applied
+
+    try:
+        import torch  # type: ignore
+    except Exception:
+        return applied
+
+    # 1. Offload semantic_model (w2v-bert-2.0) to CPU and wrap get_emb
+    semantic_model = getattr(engine, "semantic_model", None)
+    if (
+        semantic_model is not None
+        and hasattr(semantic_model, "to")
+        and hasattr(engine, "get_emb")
+        and hasattr(engine, "semantic_mean")
+        and hasattr(engine, "semantic_std")
+    ):
+        try:
+            semantic_model.to("cpu")
+
+            def _cpu_get_emb(input_features: Any, attention_mask: Any) -> Any:
+                target_device = getattr(input_features, "device", getattr(engine, "device", "cuda:0"))
+                with torch.no_grad():
+                    vq_emb = semantic_model(
+                        input_features=input_features.to("cpu"),
+                        attention_mask=attention_mask.to("cpu"),
+                        output_hidden_states=True,
+                    )
+                    feat = vq_emb.hidden_states[17].to(target_device)
+                    return (feat - engine.semantic_mean) / engine.semantic_std
+
+            engine.get_emb = _cpu_get_emb
+            applied["semantic_offload"] = True
+        except Exception as exc:
+            logger.warning("semantic_model CPU offload 跳过：%s", exc)
+
+    # 2. Cache QwenEmotion outputs and offload qwen_emo.model to CPU between misses
+    qwen_emo = getattr(engine, "qwen_emo", None)
+    if qwen_emo is not None and callable(getattr(qwen_emo, "inference", None)):
+        orig_inference = qwen_emo.inference
+        emo_model = getattr(qwen_emo, "model", None)
+        target_gpu = getattr(engine, "device", "cuda:0")
+        can_offload_emo = False
+        if emo_model is not None and hasattr(emo_model, "to"):
+            try:
+                _detach_accelerate_hooks(emo_model)
+                emo_model.to("cpu")
+                can_offload_emo = True
+                applied["qwen_emo_offload"] = True
+            except Exception as exc:
+                logger.warning("qwen_emo CPU offload 跳过：%s", exc)
+
+        emo_cache: OrderedDict[str, dict[str, float]] = OrderedDict()
+        max_cache_entries = 256
+
+        def _cached_emo_inference(text_input: str) -> dict[str, float]:
+            key = text_input.strip() if isinstance(text_input, str) else str(text_input)
+            cached = emo_cache.get(key)
+            if cached is not None:
+                emo_cache.move_to_end(key)
+                return dict(cached)
+            if can_offload_emo and emo_model is not None:
+                try:
+                    emo_model.to(target_gpu)
+                    result = orig_inference(text_input)
+                finally:
+                    try:
+                        emo_model.to("cpu")
+                        _try_clear_cuda_cache()
+                    except Exception:
+                        pass
+            else:
+                result = orig_inference(text_input)
+            if isinstance(result, dict):
+                emo_cache[key] = dict(result)
+                if len(emo_cache) > max_cache_entries:
+                    emo_cache.popitem(last=False)
+            return result
+
+        qwen_emo.inference = _cached_emo_inference
+        applied["qwen_emo_cache"] = True
+
+    _try_clear_cuda_cache()
+    if any(applied.values()):
+        vram = _cuda_vram_summary()
+        logger.info(
+            "显存优化已启用 (semantic_offload=%s, qwen_emo_offload=%s, qwen_emo_cache=%s)%s",
+            applied["semantic_offload"],
+            applied["qwen_emo_offload"],
+            applied["qwen_emo_cache"],
+            f" | {vram}" if vram else "",
+        )
+    return applied
+
+
 def _detect_is_v25(cfg_path: Path) -> bool:
     try:
         text = cfg_path.read_text(encoding="utf-8", errors="ignore")
@@ -266,6 +402,8 @@ def load_indextts2_engine(config: BridgeConfig) -> tuple[Any, str, bool]:
 
     engine = IndexTTS2(**init_kwargs)
     logger.info("IndexTTS-2 模型加载完成。")
+    if config.low_vram and device == "cuda":
+        optimize_engine_vram(engine, device)
     if config.warmup and device == "cuda":
         voices = scan_voices(config.voices_dir)
         if voices:
@@ -280,7 +418,9 @@ def load_indextts2_engine(config: BridgeConfig) -> tuple[Any, str, bool]:
                         emo_text=None,
                         emo_alpha=0.6,
                     )
-                logger.info("首次静默预热完成，已进入高速推理状态。")
+                _try_clear_cuda_cache()
+                vram = _cuda_vram_summary()
+                logger.info("首次静默预热完成，已进入高速推理状态。%s", f"({vram})" if vram else "")
             except Exception as exc:
                 logger.warning("静默预热跳过（不影响正常使用）：%s", exc)
     return engine, device, actual_fp16
@@ -338,6 +478,7 @@ def _synthesize_sync(
     emo_alpha: float,
     speed: float = 1.0,
 ) -> tuple[bytes, str]:
+    started_at = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="indextts_") as tmp_dir:
         wav_path = Path(tmp_dir) / "output.wav"
         try:
@@ -359,6 +500,16 @@ def _synthesize_sync(
 
         if not wav_path.is_file() or wav_path.stat().st_size == 0:
             raise ApiError(500, "empty_output", "语音合成未生成有效音频文件。")
+
+        elapsed = time.perf_counter() - started_at
+        vram = _cuda_vram_summary()
+        logger.info(
+            "语音合成完成：%.2fs | 字符=%d | 音色=%s%s",
+            elapsed,
+            len(text),
+            voice_path.stem,
+            f" | {vram}" if vram else "",
+        )
 
         if response_format == "wav":
             return wav_path.read_bytes(), "audio/wav"
@@ -531,6 +682,7 @@ def parse_args(argv: Optional[list[str]] = None) -> BridgeConfig:
     parser.add_argument("--accel", action=argparse.BooleanOptionalAction, default=True, help="Enable GPT2 flash-attn acceleration when available (default: enabled)")
     parser.add_argument("--torch-compile", action=argparse.BooleanOptionalAction, default=False, help="Enable s2mel torch.compile when triton is available (default: disabled on Windows to avoid per-length recompilation)")
     parser.add_argument("--warmup", action=argparse.BooleanOptionalAction, default=True, help="Run a short silent warmup after loading (default: enabled)")
+    parser.add_argument("--low-vram", action=argparse.BooleanOptionalAction, default=True, help="Offload low-frequency submodules (w2v-bert, QwenEmotion) to CPU on CUDA to avoid WDDM shared-memory thrashing (default: enabled)")
     args = parser.parse_args(argv)
 
     return BridgeConfig(
@@ -542,6 +694,7 @@ def parse_args(argv: Optional[list[str]] = None) -> BridgeConfig:
         accel=bool(args.accel),
         torch_compile=bool(args.torch_compile),
         warmup=bool(args.warmup),
+        low_vram=bool(args.low_vram),
         api_key=os.environ.get("INDEXTTS_API_KEY", ""),
         host=args.host,
         port=args.port,

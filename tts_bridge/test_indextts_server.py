@@ -10,7 +10,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from indextts_server import BridgeConfig, create_app, resolve_voice_path, scan_voices
+from indextts_server import BridgeConfig, create_app, optimize_engine_vram, resolve_voice_path, scan_voices
 
 
 class FakeIndexTTS2:
@@ -170,6 +170,89 @@ class IndexTtsBridgeTests(unittest.TestCase):
             )
             self.assertEqual(natural.status_code, 200)
             self.assertFalse(fake.calls[1]["use_emo_text"])
+
+    def test_optimize_engine_vram_offloads_and_caches(self) -> None:
+        class FakeTensor:
+            def __init__(self, value: float, device: str = "cuda:0") -> None:
+                self.value = value
+                self.device = device
+
+            def to(self, device: str) -> "FakeTensor":
+                return FakeTensor(self.value, device=device)
+
+            def __sub__(self, other: "FakeTensor") -> "FakeTensor":
+                return FakeTensor(self.value - other.value, device=self.device)
+
+            def __truediv__(self, other: "FakeTensor") -> "FakeTensor":
+                return FakeTensor(self.value / other.value, device=self.device)
+
+        class FakeSemanticOutput:
+            def __init__(self, tensor: FakeTensor) -> None:
+                self.hidden_states = [None] * 17 + [tensor]
+
+        class FakeSemanticModel:
+            def __init__(self) -> None:
+                self.device = "cuda:0"
+                self.seen_input_devices: list[str] = []
+
+            def to(self, device: str) -> "FakeSemanticModel":
+                self.device = device
+                return self
+
+            def __call__(self, input_features: FakeTensor, attention_mask: FakeTensor, output_hidden_states: bool = True):
+                self.seen_input_devices.append(input_features.device)
+                return FakeSemanticOutput(FakeTensor(input_features.value * 2.0, device=self.device))
+
+        class FakeEmoModel:
+            def __init__(self) -> None:
+                self.device = "cuda:0"
+                self.moves: list[str] = []
+
+            def to(self, device: str) -> "FakeEmoModel":
+                self.device = device
+                self.moves.append(device)
+                return self
+
+        class FakeQwenEmo:
+            def __init__(self) -> None:
+                self.model = FakeEmoModel()
+                self.calls: list[str] = []
+
+            def inference(self, text: str) -> dict[str, float]:
+                self.calls.append(text)
+                return {"happy": 0.8, "calm": 0.2}
+
+        class FakeEngine:
+            def __init__(self) -> None:
+                self.device = "cuda:0"
+                self.semantic_model = FakeSemanticModel()
+                self.semantic_mean = FakeTensor(2.0, device="cuda:0")
+                self.semantic_std = FakeTensor(2.0, device="cuda:0")
+                self.qwen_emo = FakeQwenEmo()
+
+            def get_emb(self, input_features, attention_mask):
+                raise AssertionError("original get_emb should be wrapped")
+
+        engine = FakeEngine()
+        applied = optimize_engine_vram(engine, "cuda")
+        self.assertEqual(applied, {"semantic_offload": True, "qwen_emo_cache": True, "qwen_emo_offload": True})
+        self.assertEqual(engine.semantic_model.device, "cpu")
+        self.assertEqual(engine.qwen_emo.model.device, "cpu")
+
+        # get_emb runs on CPU and returns tensor on original GPU device
+        emb = engine.get_emb(FakeTensor(5.0, device="cuda:0"), FakeTensor(1.0, device="cuda:0"))
+        self.assertEqual(engine.semantic_model.seen_input_devices, ["cpu"])
+        self.assertEqual(emb.device, "cuda:0")
+        self.assertAlmostEqual(emb.value, 4.0)
+
+        # qwen_emo moves to GPU on cache miss, returns to CPU, and serves second call from cache
+        first = engine.qwen_emo.inference("开心、轻快喜悦")
+        second = engine.qwen_emo.inference("开心、轻快喜悦")
+        self.assertEqual(first, {"happy": 0.8, "calm": 0.2})
+        self.assertEqual(second, {"happy": 0.8, "calm": 0.2})
+        self.assertEqual(len(engine.qwen_emo.calls), 1)
+        self.assertEqual(engine.qwen_emo.model.device, "cpu")
+        self.assertEqual(engine.qwen_emo.model.moves, ["cpu", "cuda:0", "cpu"])
 
 
 if __name__ == "__main__":

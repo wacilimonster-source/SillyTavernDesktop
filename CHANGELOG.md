@@ -4,6 +4,25 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.7.4] - 2026-12-12
+
+> 修复本地 IndexTTS-2.5 在 12 GB 显卡上常驻显存过高触发 Windows WDDM 共享内存换页、导致 PocketTavern 语音合成耗时飙升至 30 秒以上的问题。
+
+### 修复
+
+- **TTS 桥接显存优化（`indextts_server.py`）**：
+  - 新增默认开启的 `--low-vram` 显存优化策略：将仅在切换参考音色时调用的 `semantic_model`（w2v-bert-2.0，约 2.2 GB FP32）常驻于 CPU，同一音色连续合成零额外开销。
+  - 为 `qwen_emo.inference` 增加 256 条 LRU 内存缓存，并在缓存未命中推理结束后立即将 `qwen_emo.model`（约 1.1 GB FP16）移回 CPU，避免常驻占用显存；相同情绪描述后续直接命中缓存。
+  - 静默预热完成后清理冗余 CUDA 缓存，并在每次合成日志中输出耗时与显存状态（`VRAM alloc / resv / total`）。
+  - RTX 4070（12 GB）实测：常驻显存从约 9.1 GB 降至 4.8 GB（预留 6.3 GB），不再触发 WDDM 换页；单句合成耗时从 34 秒（RTF 15~22）恢复至 2.1 秒（RTF 0.55）。
+
+### 测试
+
+- `tts_bridge` 显存 offload 与情绪缓存断言验证通过。
+- `TrayUnitTests`（Release）：69 项全部通过。
+- `TraySmokeTests`（Release）：全部通过。
+- RTX 4070 真机实测：预热 + 情绪未命中 + 情绪命中三轮合成均正常，显存与 RTF 达标。
+
 ## [1.7.3] - 2026-12-10
 
 > 按最新 v3 高保真原型完成第二轮对齐：Hero 底栏、已停止态、迷你日志、托盘面板与品牌标等细节。
