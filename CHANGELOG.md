@@ -4,6 +4,23 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.7.5] - 2026-12-27
+
+> 移除托盘悬浮小窗口，点击托盘图标直接打开主窗口，避免打开托盘后还需要二次点击才能进入主界面。
+
+### 变更
+
+- **系统托盘交互简化**：
+  - 移除独立托盘小窗口（`TrayFlyoutForm`）及单击延迟判定，左键单击或双击托盘图标均直接打开/还原主窗口。
+  - 右键托盘图标保留极简原生菜单（**打开主窗口** / **退出程序**）。
+  - 同步更新首次收起到托盘的气泡提示与更新失败提示文案。
+
+### 测试
+
+- `dotnet build`（Release）：0 警告 0 错误。
+- `TrayUnitTests`（Release）：69 项全部通过。
+- `TraySmokeTests`（Release）：全部通过。
+
 ## [1.7.4] - 2026-12-12
 
 > 修复本地 IndexTTS-2.5 在 12 GB 显卡上常驻显存过高触发 Windows WDDM 共享内存换页、导致 PocketTavern 语音合成耗时飙升至 30 秒以上的问题。

@@ -218,7 +218,6 @@ internal sealed partial class MainForm
         ttsRestartButton.Backdrop = p.Surface;
 
         SetTrayIcon(TrayStatus.ColorFor(lastMainTone), isReady);
-        SyncTrayFlyout();
     }
 
     private async Task ToggleTtsAsync()

@@ -37,16 +37,6 @@ internal sealed partial class MainForm
         return $"{(int)duration.TotalDays} 天 {(int)duration.Hours} 小时";
     }
 
-    /// <summary>Compact uptime for the tray flyout, matching the prototype's 2h14m form.</summary>
-    private static string FormatCompactDuration(TimeSpan duration)
-    {
-        if (duration < TimeSpan.Zero) duration = TimeSpan.Zero;
-        if (duration < TimeSpan.FromMinutes(1)) return "刚刚";
-        if (duration < TimeSpan.FromHours(1)) return $"{(int)duration.TotalMinutes}m";
-        if (duration < TimeSpan.FromDays(1)) return $"{(int)duration.TotalHours}h{duration.Minutes}m";
-        return $"{(int)duration.TotalDays}d{duration.Hours}h";
-    }
-
     private static string FormatElapsed(TimeSpan elapsed)
     {
         var seconds = Math.Max(0, (int)elapsed.TotalSeconds);
@@ -203,7 +193,6 @@ internal sealed partial class MainForm
         pauseButton.Glyph = pausedScroll ? Icons.Play : Icons.Pause;
         UpdateCompactMode();
         PositionBackToBottom();
-        SyncTrayFlyout();
     }
 
     private void RebuildStatusActions(AppViewState state, Palette p)
@@ -231,78 +220,6 @@ internal sealed partial class MainForm
             button.AccessibleName = action.Label;
             statusActions.Controls.Add(button);
         }
-    }
-
-    private void SyncTrayFlyout()
-    {
-        if (trayFlyout is null || trayFlyout.IsDisposed) return;
-        var config = server.Config;
-        var configuration = CurrentConfiguration();
-        var stRunning = server.HasOwnedProcess || server.State == ServerState.Running;
-        var stBusy = busyOperation != BusyOperation.None || server.State is ServerState.Starting or ServerState.Stopping;
-        var stPrimary = configuration == ConfigurationState.Unconfigured
-            ? "去配置"
-            : configuration == ConfigurationState.Error
-                ? "重新读取"
-                : server.State == ServerState.Occupied
-                    ? "重新检测"
-                    : server.State == ServerState.Failed
-                        ? "启动服务"
-                        : stRunning ? "打开网页" : "启动";
-        var addrDisplay = addressItems.Count > 0 && selectedAddress < addressItems.Count
-            ? addressItems[selectedAddress].Url.Replace("http://", "").Replace("https://", "").TrimEnd('/')
-            : config?.LocalUrl.Replace("http://", "").Replace("https://", "").TrimEnd('/') ?? "127.0.0.1:8000";
-
-        var ttsTone = tts.State switch
-        {
-            TtsState.Ready => StatusTone.Running,
-            TtsState.Starting or TtsState.Loading or TtsState.Stopping => StatusTone.Busy,
-            TtsState.Failed or TtsState.Occupied => StatusTone.Error,
-            _ => StatusTone.Stopped
-        };
-        var ttsConfigured = TtsController.ValidateConfiguration(settings) is null;
-        var ttsLabel = tts.State switch
-        {
-            TtsState.Ready => "已就绪",
-            TtsState.Loading => "加载中",
-            TtsState.Starting => "启动中",
-            TtsState.Stopping => "停止中",
-            TtsState.Occupied => "端口占用",
-            TtsState.Failed => "异常",
-            _ => ttsConfigured ? "已停止" : "未配置"
-        };
-        var ttsSub = tts.State == TtsState.Ready && tts.Health is { } h
-            ? $"{h.Device} · {(h.Fp16 ? "FP16" : "FP32")} · {h.VoicesCount} 音色"
-            : tts.State == TtsState.Stopped
-                ? (ttsConfigured ? "已停止 · 显存已释放" : "尚未配置目录或 Python")
-                : tts.Detail;
-
-        var pending = ReadPendingUpdate();
-        var pendingVer = pending is { Failed: false } ? pending.Version : null;
-        var canMaintain = busyOperation == BusyOperation.None && CurrentConfiguration() is ConfigurationState.Configured or ConfigurationState.Pending;
-        var canCheckManagerUpdate = busyOperation != BusyOperation.Exiting && !reallyClosing;
-        var ttsCanToggle = !ttsBusy && tts.State != TtsState.Stopping && !reallyClosing;
-
-        trayFlyout.UpdateState(new TrayFlyoutSnapshot(
-            StTone: lastMainTone,
-            StStatusLabel: lastMainTitle,
-            StPortText: config is not null ? $":{config.Port}" : "",
-            StSubtext: stRunning && runningSinceUtc is { } since ? $"ST {config?.Version} · 已运行 {FormatCompactDuration(DateTime.UtcNow - since)}" : lastMainMeta,
-            StRunning: stRunning,
-            StBusy: stBusy,
-            StPrimaryLabel: stPrimary,
-            StAddressDisplay: addrDisplay,
-            TtsTone: ttsTone,
-            TtsStatusLabel: ttsLabel,
-            TtsSubtext: ttsSub,
-            TtsReady: tts.State == TtsState.Ready,
-            TtsHasProcess: tts.HasOwnedProcess,
-            TtsConfigured: ttsConfigured,
-            TtsCanToggle: ttsCanToggle,
-            TtsEndpointDisplay: tts.EndpointUrl.Replace("http://", "").Replace("https://", ""),
-            CanMaintain: canMaintain,
-            CanCheckManagerUpdate: canCheckManagerUpdate,
-            PendingManagerVersion: pendingVer));
     }
 
     private void UpdateBusyElapsed()

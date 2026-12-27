@@ -9,9 +9,7 @@ namespace SillyTavernTray;
 internal sealed partial class MainForm
 {
     private readonly NotifyIcon tray;
-    private TrayFlyoutForm trayFlyout = null!;
-    private readonly System.Windows.Forms.Timer trayClickTimer = new() { Interval = 180 };
-    private DateTime lastTrayDoubleClickUtc = DateTime.MinValue;
+    private readonly ContextMenuStrip trayMenu;
     private readonly ToolTip toolTip = new() { InitialDelay = 450, ReshowDelay = 100 };
     private Icon? activeTrayIcon;
     private Color lastTrayColor = Color.Empty;

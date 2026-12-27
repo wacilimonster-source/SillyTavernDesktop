@@ -8,7 +8,7 @@ using SillyTavernTray.Ui.Dialogs;
 namespace SillyTavernTray;
 
 // Core window: services, the constructor that assembles the v3 dual-view workbench
-// (概览 | 日志) and TrayFlyoutForm, exclusive-busy orchestration, and lifecycle.
+// (概览 | 日志), exclusive-busy orchestration, and lifecycle.
 internal sealed partial class MainForm : ThemedForm
 {
     private readonly bool autoStarted;
@@ -152,38 +152,26 @@ internal sealed partial class MainForm : ThemedForm
         Controls.Add(toast);
         toast.BringToFront();
 
-        // v3 True Rounded Tray Flyout
-        CreateTrayFlyout();
-        trayClickTimer.Tick += (_, _) =>
+        trayMenu = new ContextMenuStrip
         {
-            trayClickTimer.Stop();
-            ToggleTrayFlyout();
+            Renderer = new TrayMenuRenderer(),
+            ShowImageMargin = false,
+            Font = Typography.Body,
+            DropShadowEnabled = true
         };
+        var openMainItem = new ToolStripMenuItem("打开主窗口");
+        openMainItem.Click += (_, _) => RestoreWindow();
+        var exitItem = new ToolStripMenuItem("退出程序") { Tag = "danger" };
+        exitItem.Click += async (_, _) => await ExitAsync();
+        trayMenu.Items.AddRange([openMainItem, new ToolStripSeparator(), exitItem]);
+        trayMenu.Opened += (_, _) => Dwm.Apply(trayMenu.Handle);
 
-        tray = new NotifyIcon { Visible = true, Text = "SillyTavern 管理器" };
-        tray.MouseUp += (_, e) =>
+        tray = new NotifyIcon { Visible = true, Text = "SillyTavern 管理器", ContextMenuStrip = trayMenu };
+        tray.MouseClick += (_, e) =>
         {
-            if (e.Button == MouseButtons.Right)
-            {
-                trayClickTimer.Stop();
-                ToggleTrayFlyout();
-            }
-            else if (e.Button == MouseButtons.Left)
-            {
-                // NotifyIcon may raise DoubleClick before the second MouseUp. Suppress
-                // that trailing MouseUp so a double-click never flashes the flyout.
-                if (DateTime.UtcNow - lastTrayDoubleClickUtc < TimeSpan.FromMilliseconds(400)) return;
-                trayClickTimer.Stop();
-                trayClickTimer.Start();
-            }
+            if (e.Button == MouseButtons.Left) RestoreWindow();
         };
-        tray.DoubleClick += (_, _) =>
-        {
-            lastTrayDoubleClickUtc = DateTime.UtcNow;
-            trayClickTimer.Stop();
-            trayFlyout.HideFlyout();
-            RestoreWindow();
-        };
+        tray.DoubleClick += (_, _) => RestoreWindow();
         SetTrayIcon(TrayStatus.ColorFor(StatusTone.Stopped), ttsReady: false, force: true);
 
         logLines.AddRange(log.ReadRecent(2000));
@@ -236,76 +224,6 @@ internal sealed partial class MainForm : ThemedForm
         });
     }
 
-    private void CreateTrayFlyout()
-    {
-        var previous = trayFlyout;
-        trayFlyout = new TrayFlyoutForm(Icon);
-        WireTrayFlyout();
-        if (previous is { IsDisposed: false }) previous.Dispose();
-    }
-
-    private void WireTrayFlyout()
-    {
-        trayFlyout.OpenMainRequested += RestoreWindow;
-        trayFlyout.OpenSettingsRequested += () => { RestoreWindow(); ShowSettings(); };
-        trayFlyout.StPrimaryRequested += async () =>
-        {
-            if (CurrentConfiguration() == ConfigurationState.Unconfigured)
-            {
-                trayFlyout.HideFlyout();
-                RestoreWindow();
-                ShowSettings(SettingsTab.General);
-                return;
-            }
-            await RunPrimaryAsync();
-        };
-        trayFlyout.StStopRequested += async () => { if (server.HasOwnedProcess) await StartOrStopAsync(); };
-        trayFlyout.StRestartRequested += async () => await RestartAsync();
-        trayFlyout.CopyStAddressRequested += TryCopyAddress;
-        trayFlyout.TtsToggleRequested += async () =>
-        {
-            if (!tts.HasOwnedProcess && TtsController.ValidateConfiguration(settings) is not null)
-            {
-                trayFlyout.HideFlyout();
-                RestoreWindow();
-            }
-            await ToggleTtsAsync();
-        };
-        trayFlyout.TtsRestartRequested += async () => await RestartTtsAsync();
-        trayFlyout.CopyTtsEndpointRequested += () => TryCopyTtsEndpoint(showToast: false);
-        trayFlyout.OpenTtsVoicesRequested += () => { trayFlyout.HideFlyout(); OpenTtsVoicesDirectory(); };
-        trayFlyout.CheckUpdatesRequested += async () => { RestoreWindow(); await CheckUpdatesAsync(); };
-        trayFlyout.RepairRequested += async () => { RestoreWindow(); await RepairAsync(); };
-        trayFlyout.CopyDiagnosticsRequested += () => TryCopyDiagnostics(showToast: false);
-        trayFlyout.CheckManagerUpdateRequested += async () => { RestoreWindow(); await CheckManagerUpdateAsync(manual: true); };
-        trayFlyout.RestartAndUpdateRequested += async () => await ExitAsync(restartAfterInstall: true);
-        trayFlyout.ExitRequested += async () => await ExitAsync();
-    }
-
-    private void ToggleTrayFlyout()
-    {
-        if (trayFlyout.Visible || trayFlyout.WasJustHidden)
-        {
-            trayFlyout.HideFlyout();
-            return;
-        }
-        if (trayFlyout.NeedsDpiRebuild)
-        {
-            trayFlyout.HideFlyout();
-            CreateTrayFlyout();
-        }
-        SyncTrayFlyout();
-        trayFlyout.ShowNearTray();
-        // The target monitor can report a different DPI only after the first Show.
-        if (trayFlyout.NeedsDpiRebuild)
-        {
-            trayFlyout.HideFlyout();
-            CreateTrayFlyout();
-            SyncTrayFlyout();
-            trayFlyout.ShowNearTray();
-        }
-    }
-
     private void SwitchView(int index)
     {
         activeViewIndex = Math.Clamp(index, 0, 1);
@@ -327,8 +245,8 @@ internal sealed partial class MainForm : ThemedForm
         var pending = ReadPendingUpdate();
         if (pending is { Failed: true })
         {
-            log.Write("管理器更新", "上次自动安装失败，可从托盘手动检查管理器更新后重试。");
-            Notify("管理器更新未安装", "请查看日志，或从托盘手动检查管理器更新。");
+            log.Write("管理器更新", "上次自动安装失败，可在设置中手动检查管理器更新后重试。");
+            Notify("管理器更新未安装", "请查看日志，或在设置中手动检查管理器更新。");
         }
         if (settings.StartTtsOnLaunch) _ = StartTtsOnLaunchAsync();
         if (CurrentConfiguration() == ConfigurationState.Unconfigured)
@@ -467,7 +385,7 @@ internal sealed partial class MainForm : ThemedForm
         {
             firstTrayHide = false;
             tray.BalloonTipTitle = "SillyTavern 管理器仍在后台运行";
-            tray.BalloonTipText = "窗口已收起到系统托盘，单击可快速控制，双击打开主窗口；服务不受影响。";
+            tray.BalloonTipText = "窗口已收起到系统托盘，点击托盘图标即可打开主窗口；服务不受影响。";
             tray.ShowBalloonTip(3000);
         }
     }
@@ -475,7 +393,6 @@ internal sealed partial class MainForm : ThemedForm
     private void RestoreWindow()
     {
         if (IsDisposed) return;
-        trayFlyout.HideFlyout();
         var wasHidden = hiddenToTray;
         hiddenToTray = false;
         logTimer.Interval = ActiveFlushInterval;
@@ -589,13 +506,11 @@ internal sealed partial class MainForm : ThemedForm
             watchdogTimer.Stop(); watchdogTimer.Dispose();
             managerUpdateTimer.Stop(); managerUpdateTimer.Dispose();
             busyTimer.Stop(); busyTimer.Dispose();
-            trayClickTimer.Stop(); trayClickTimer.Dispose();
             if (searchPopup is { IsDisposed: false }) searchPopup.Dispose();
-            if (!trayFlyout.IsDisposed) trayFlyout.Dispose();
             maintenanceCancel?.Dispose();
             managerUpdateLifetime.Cancel(); autoUpdateCheck.Cancel(); managerUpdates?.Dispose();
             log.LineWritten -= OnLogLine; server.Changed -= OnServerChanged; tts.Changed -= OnTtsChanged; PendingManagerUpdateStore.Changed -= OnPendingUpdateStoreChanged;
-            tray.Visible = false; tray.Dispose(); activeTrayIcon?.Dispose(); toolTip.Dispose();
+            tray.Visible = false; tray.Dispose(); trayMenu.Dispose(); activeTrayIcon?.Dispose(); toolTip.Dispose();
             stopSignalEvent.Dispose();
         }
         base.Dispose(disposing);
